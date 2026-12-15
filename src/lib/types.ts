@@ -1,6 +1,6 @@
 export type FileNode = { path: string; type: 'file'; name: string } | { path: string; type: 'dir'; children: FileNode[]; folderNote?: string };
 export type Vault = { name: string; path: string; icon?: string };
-export type VaultsInfo = { vaults: Vault[]; active: string | null; default: string };
+export type VaultsInfo = { vaults: Vault[]; active: string | null; default: string; can_pick_folder?: boolean };
 export type SearchMode = 'all' | 'title' | 'content' | 'tags' | 'links';
 export type SearchResult = { path: string; match?: string; snippet?: string; tags?: string[]; direction?: string };
 export type TagEntry = { tag: string; count: number };
@@ -9,7 +9,7 @@ export type RecentFile = { path: string; name: string; modified: number; created
 export type LinksIndex = Record<string, { links_to: string[]; linked_from: string[] }>;
 export type Config = { vaults: Vault[]; default_vault: string | null; lang: string; theme_override: string | null; font_size: number };
 export type AppPreferences = { theme: 'light' | 'dark'; aesthetic: 'ink' | 'slate' | 'sage'; font_size: number; ui_font_size: number; persistent_live_preview: boolean };
-export type TasksSettings = { enabled: boolean; next_status_symbol: string; set_done_date: boolean; set_cancelled_date: boolean; set_created_date: boolean; auto_suggest: boolean };
+export type TasksSettings = { enabled: boolean; set_done_date: boolean; set_cancelled_date: boolean; set_created_date: boolean; auto_suggest: boolean };
 export type PeriodicNotesSettings = { enabled: boolean; folder: string; format: string; template: string };
 export type RecentFilesSettings = { enabled: boolean; limit: number };
 export type ExcalidrawSettings = { enabled: boolean; embed_width: number };

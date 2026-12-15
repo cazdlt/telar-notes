@@ -29,6 +29,23 @@
   let drag: { mode: 'pan' | 'node'; node: number; startX: number; startY: number; moved: boolean } | null = null;
   let theme = { edge: '', node: '', text: '', accent: '', font: '' };
   let observer: ResizeObserver;
+  let themeObserver: MutationObserver | undefined;
+
+  function readTheme(): void {
+    if (!canvas) return;
+    const style = getComputedStyle(canvas);
+    theme = {
+      edge: style.getPropertyValue('--text-dim').trim() || '#555',
+      node: style.getPropertyValue('--text-sec').trim() || '#aaa',
+      text: style.getPropertyValue('--text-pri').trim() || '#eee',
+      accent: style.getPropertyValue('--accent').trim() || '#c74',
+      font: `11px ${style.fontFamily}`,
+    };
+  }
+
+  function schedule(): void {
+    if (!frame && canvas) frame = requestAnimationFrame(loop);
+  }
 
   const HUB_LABELS = 12;
   const hubs = $derived(new Set(graph.nodes.map((node, i) => [node.degree, i]).sort((a, b) => b[0] - a[0]).slice(0, HUB_LABELS).map(([, i]) => i)));
@@ -95,13 +112,14 @@
   }
 
   function loop(): void {
+    frame = 0;
     if (alpha > 0.005) {
       stepLayout(graph, alpha);
       alpha *= 0.985;
       if (autoFit) fit();
+      frame = requestAnimationFrame(loop);
     }
     draw();
-    frame = requestAnimationFrame(loop);
   }
 
   function fit(): void {
@@ -120,6 +138,7 @@
     height = rect.height;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
+    schedule();
   }
 
   function pointerDown(event: PointerEvent): void {
@@ -132,7 +151,11 @@
 
   function pointerMove(event: PointerEvent): void {
     if (!drag) {
-      hovered = nodeAt(event.offsetX, event.offsetY);
+      const next = nodeAt(event.offsetX, event.offsetY);
+      if (next !== hovered) {
+        hovered = next;
+        schedule();
+      }
       canvas.style.cursor = hovered >= 0 ? 'pointer' : 'grab';
       return;
     }
@@ -146,6 +169,7 @@
       graph.nodes[drag.node].y = wy;
       alpha = Math.max(alpha, 0.3);
     }
+    schedule();
   }
 
   function pointerUp(): void {
@@ -154,6 +178,7 @@
       if (!drag.moved) onOpen(graph.nodes[drag.node].id);
     }
     drag = null;
+    schedule();
   }
 
   function wheel(event: WheelEvent): void {
@@ -163,25 +188,39 @@
     view.k = Math.min(Math.max(view.k * Math.exp(-event.deltaY * 0.0015), 0.1), 6);
     view.x = event.offsetX - width / 2 - wx * view.k;
     view.y = event.offsetY - height / 2 - wy * view.k;
+    schedule();
   }
 
+  $effect(() => {
+    void [graph, current, groupColors, hiddenGroups];
+    schedule();
+  });
+
   onMount(() => {
-    const style = getComputedStyle(canvas);
-    theme = { edge: style.getPropertyValue('--text-dim').trim() || '#555', node: style.getPropertyValue('--text-sec').trim() || '#aaa', text: style.getPropertyValue('--text-pri').trim() || '#eee', accent: style.getPropertyValue('--accent').trim() || '#c74', font: `11px ${style.fontFamily}` };
+    readTheme();
+    const appRoot = canvas.closest('#app');
+    if (appRoot) {
+      themeObserver = new MutationObserver(() => {
+        readTheme();
+        schedule();
+      });
+      themeObserver.observe(appRoot, { attributes: true, attributeFilter: ['data-theme', 'data-aesthetic'] });
+    }
     observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
-    frame = requestAnimationFrame(loop);
+    schedule();
   });
 
   onDestroy(() => {
     cancelAnimationFrame(frame);
     observer?.disconnect();
+    themeObserver?.disconnect();
   });
 </script>
 
 <div class="graph-view">
-  <canvas class="graph-canvas" bind:this={canvas} onpointerdown={pointerDown} onpointermove={pointerMove} onpointerup={pointerUp} onpointerleave={() => { if (!drag) hovered = -1; }} onwheel={wheel}></canvas>
+  <canvas class="graph-canvas" bind:this={canvas} onpointerdown={pointerDown} onpointermove={pointerMove} onpointerup={pointerUp} onpointerleave={() => { if (!drag && hovered !== -1) { hovered = -1; schedule(); } }} onwheel={wheel}></canvas>
   {#if onToggleGroup}
     <ul class="graph-legend">
       {#each groupColors as [group, color]}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { modKey } from '../lib/platform';
+
   let {
     activeVault,
     saveStatus,
@@ -28,10 +30,10 @@
 
 <header id="header">
   <div id="nav-history">
-    <button class="header-btn nav-btn" type="button" disabled={!canGoBack} onclick={onBack} title="Back (⌘[)" aria-label="Back">
+    <button class="header-btn nav-btn" type="button" disabled={!canGoBack} onclick={onBack} title={`Back (${modKey}[)`} aria-label="Back">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg>
     </button>
-    <button class="header-btn nav-btn" type="button" disabled={!canGoForward} onclick={onForward} title="Forward (⌘])" aria-label="Forward">
+    <button class="header-btn nav-btn" type="button" disabled={!canGoForward} onclick={onForward} title={`Forward (${modKey}])`} aria-label="Forward">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg>
     </button>
   </div>

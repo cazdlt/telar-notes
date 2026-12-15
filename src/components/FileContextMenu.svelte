@@ -1,5 +1,6 @@
 <script lang="ts">
   import { folderNotePath } from '../lib/folder-notes';
+  import { revealLabel } from '../lib/platform';
 
   export interface ContextMenuState {
     x: number;
@@ -77,7 +78,7 @@
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.7-3L11 2.7a1.2 1.2 0 011.7 0l.6.6a1.2 1.2 0 010 1.7L6 12.3z"/><path d="M9.5 4.5l2 2"/></svg>Rename
         </button>
         <button class="tcm-item" role="menuitem" onclick={() => { const path = context?.path; onClose(); if (path) onReveal(path); }}>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2z"/></svg>Reveal in Finder
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2z"/></svg>{revealLabel}
         </button>
         {#if !context.isDir}
           <button class="tcm-item" role="menuitem" onclick={() => { const path = context?.path; onClose(); if (path) onCopyLink(path); }}>

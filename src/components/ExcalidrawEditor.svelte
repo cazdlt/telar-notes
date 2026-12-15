@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { parseExcalidraw, serializeExcalidraw, type SceneInput } from '../lib/excalidraw-format';
 
-  let { path, content, onSave }: { path: string; content: string; onSave: (content: string) => Promise<void> } = $props();
+  let { path, content, theme = 'dark', onSave }: { path: string; content: string; theme?: 'light' | 'dark'; onSave: (content: string) => Promise<void> } = $props();
   let iframe: HTMLIFrameElement;
   let ready = false;
   let writes = Promise.resolve();
@@ -22,7 +22,7 @@
     const data = event.data as { type?: string; json?: SceneInput };
     if (data.type === 'ready') {
       const scene = parseExcalidraw(path, content);
-      iframe.contentWindow?.postMessage({ type: 'load', elements: scene.elements || [], appState: scene.appState || {}, files: scene.files || {} }, window.location.origin);
+      iframe.contentWindow?.postMessage({ type: 'load', elements: scene.elements || [], appState: scene.appState || {}, files: scene.files || {}, theme }, window.location.origin);
       ready = true;
     } else if (data.type === 'save' && ready) {
       try { await persist(data.json); flushResolve?.(true); }
@@ -44,10 +44,16 @@
     });
   }
 
+  $effect(() => {
+    if (ready && iframe?.contentWindow) {
+      iframe.contentWindow.postMessage({ type: 'theme', theme }, window.location.origin);
+    }
+  });
+
   onMount(() => window.addEventListener('message', message));
   onDestroy(() => window.removeEventListener('message', message));
 </script>
 
 <iframe bind:this={iframe} class="excalidraw-frame" src="/excalidraw-editor.html" title={`Edit ${path}`}></iframe>
 
-<style>.excalidraw-frame { width: 100%; height: 100%; border: 0; background: #fff; }</style>
+<style>.excalidraw-frame { width: 100%; height: 100%; border: 0; background: var(--bg-base); }</style>

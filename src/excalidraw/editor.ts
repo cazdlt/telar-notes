@@ -24,6 +24,8 @@ const previewMode = new URLSearchParams(location.search).has('preview');
 let api: ExcalidrawApi | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let loaded = false;
+let dirty = false;
+let suppressChange = false;
 
 function currentJson() {
   const current = api!;
@@ -35,13 +37,18 @@ function currentJson() {
     files: current.getFiles() || {},
   };
 }
-function postSave(): void { if (api && loaded) parent.postMessage({ type: 'save', json: currentJson() }, PARENT_ORIGIN); }
+function postSave(): void {
+  if (!api || !loaded || !dirty) return;
+  dirty = false;
+  parent.postMessage({ type: 'save', json: currentJson() }, PARENT_ORIGIN);
+}
 function onChange(): void {
-  if (!loaded) return;
+  if (!loaded || suppressChange) return;
+  dirty = true;
   clearTimeout(saveTimer);
   saveTimer = setTimeout(postSave, 500);
 }
-function flushNow(): void { clearTimeout(saveTimer); postSave(); }
+function flushNow(): void { clearTimeout(saveTimer); if (dirty) postSave(); }
 
 if (!previewMode) {
   createRoot(document.getElementById('root')!).render(createElement(Excalidraw, { onChange, excalidrawAPI: (value: ExcalidrawApi) => { api = value; } }));
@@ -49,21 +56,27 @@ if (!previewMode) {
 
 window.addEventListener('message', (event: MessageEvent) => {
   if (event.origin !== PARENT_ORIGIN) return;
-  const data = (event.data || {}) as SceneMessage & { type?: string; requestId?: number };
+  const data = (event.data || {}) as SceneMessage & { type?: string; requestId?: number; theme?: 'light' | 'dark' };
   if (data.type === 'preview' && previewMode) {
     // The scene arrives as untyped JSON from the file; Excalidraw validates it on export.
     exportToSvg({ elements: (data.elements || []) as never, appState: (data.appState || {}) as never, files: (data.files || {}) as never })
       .then((svg: SVGSVGElement) => parent.postMessage({ type: 'preview-result', requestId: data.requestId, svg: svg.outerHTML }, PARENT_ORIGIN))
       .catch((error: unknown) => parent.postMessage({ type: 'preview-error', requestId: data.requestId, error: String((error as Error)?.message || error) }, PARENT_ORIGIN));
   } else if (data.type === 'load' && api) {
-    api.updateScene({ elements: (data.elements || []) as never, appState: (data.appState || {}) as never });
+    api.updateScene({ elements: (data.elements || []) as never, appState: { ...(data.appState || {}), ...(data.theme ? { theme: data.theme } : {}) } as never });
     if (data.files) api.addFiles(Object.values(data.files) as never);
     setTimeout(() => { loaded = true; }, 300);
+  } else if (data.type === 'theme' && api && data.theme) {
+    suppressChange = true;
+    api.updateScene({ appState: { theme: data.theme } as never });
+    setTimeout(() => { suppressChange = false; }, 50);
   } else if (data.type === 'flush') {
     // The parent is about to remove the iframe: hand back the state, or ack if nothing to save.
     clearTimeout(saveTimer);
-    if (api && loaded) parent.postMessage({ type: 'save', json: currentJson() }, PARENT_ORIGIN);
-    else parent.postMessage({ type: 'flushed' }, PARENT_ORIGIN);
+    if (api && loaded && dirty) {
+      dirty = false;
+      parent.postMessage({ type: 'save', json: currentJson() }, PARENT_ORIGIN);
+    } else parent.postMessage({ type: 'flushed' }, PARENT_ORIGIN);
   }
 });
 
