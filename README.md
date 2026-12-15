@@ -187,6 +187,22 @@ npm run check
 npm run test
 ```
 
+## Future ideas
+
+- **High priority:**
+  - Periodic Notes defaults & behavior: English default folder (e.g. `daily`), allow empty folder for vault root, make daily template optional (fallback to blank note instead of `409`), hide "Today's note" ribbon button when disabled
+  - Avoid overwriting `~/.config/telar/config.json` appearance preferences when opening Telar in a new browser/device without `localStorage` `telar-settings-migrated`
+  - Wire or trim unwired Tasks plugin settings (`next_status_symbol`, `set_created_date`) and make disabling Tasks consistently disable task queries, references, and `/api/tasks*` routes
+  - Update the link index and invalidate task cache on `POST /api/rename` and `POST /api/delete`
+- **Polish:**
+  - Excalidraw: match Dark/Light theme, only flush on `blur`/`visibilitychange`/`pagehide` when dirty, handle `409` conflicts on save
+  - Cross-platform UI: platform-appropriate label for Reveal (instead of hardcoded Finder), `Ctrl` vs `⌘` shortcut hints, hide/label macOS-only folder picker on Linux/Docker
+  - Graph view: re-read CSS theme colors on theme/aesthetic change, pause `requestAnimationFrame` loop once layout settles
+  - UI & cleanup: accurate status bar mode (Reading, Excalidraw, non-Markdown), copy-link feedback, empty-state quick actions (*New note*, *Today's note*, *Open docs*), remove or consolidate unused `src/lib/plugins.ts`
+- **Near-term:** LaTeX/KaTeX math rendering, split panes, explorer filtering & keyboard navigation, weekly/monthly periodic notes
+- **Core & workflow:** Filesystem watcher & incremental indexing (replacing polling), built-in Git integration (status, diffs, commits)
+- **Later:** Optional Vim mode, CSV-backed databases, Kanban task boards, extensible plugin API
+
 ## License
 
 [MIT](./LICENSE)

@@ -15,6 +15,7 @@ import uvicorn
 
 from telar.app import create_app
 from telar.config import BASE_DIR, CONFIG_DIR, DIST_DIR, TelarConfig
+from telar.skill import run_skill_cli
 
 
 def get_version() -> str:
@@ -120,12 +121,15 @@ def main(argv: list[str] | None = None) -> None:
         doc_args = doc_parser.parse_args(args_list[1:])
         raise SystemExit(_run_doctor(doc_args.host, doc_args.port))
 
+    if args_list and args_list[0] == "skill":
+        raise SystemExit(run_skill_cli(args_list[1:]))
+
     if args_list and args_list[0] == "start":
         args_list = args_list[1:]
 
     parser = argparse.ArgumentParser(
         prog="telar",
-        description="Telar Notes server (subcommands: start, version, doctor; installed CLI also supports upgrade, uninstall)",
+        description="Telar Notes server (subcommands: start, version, doctor, skill; installed CLI also supports upgrade, uninstall)",
     )
     parser.add_argument(
         "--vault",

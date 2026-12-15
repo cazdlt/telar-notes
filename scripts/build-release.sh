@@ -83,6 +83,11 @@ find "${stage_dir}/telar" -type f -name '*.pyc' -delete
 
 cp -R "${project_dir}/web/dist" "${stage_dir}/web/dist"
 cp -R "${project_dir}/help" "${stage_dir}/help"
+if [[ -d "${project_dir}/skills" ]]; then
+  cp -R "${project_dir}/skills" "${stage_dir}/skills"
+  find "${stage_dir}/skills" -type d -name '__pycache__' -exec rm -rf {} +
+  find "${stage_dir}/skills" -type f -name '*.pyc' -delete
+fi
 cp "${project_dir}/server.py" "${stage_dir}/server.py"
 cp "${project_dir}/pyproject.toml" "${stage_dir}/pyproject.toml"
 cp "${project_dir}/uv.lock" "${stage_dir}/uv.lock"
