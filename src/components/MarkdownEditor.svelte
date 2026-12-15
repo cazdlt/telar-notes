@@ -237,12 +237,19 @@
       effects: EditorView.scrollIntoView(clamp(state.top), { y: 'start' }),
     });
   }
-  export function revealLine(number: number): boolean {
+  export function currentLine(): number | undefined {
+    if (!view) return undefined;
+    return view.state.doc.lineAt(view.state.selection.main.head).number;
+  }
+  export function revealLine(number: number, column?: number): boolean {
     if (!view || !Number.isInteger(number) || number < 1 || number > view.state.doc.lines) return false;
     const line = view.state.doc.line(number);
+    const offset = column !== undefined && Number.isInteger(column) && column >= 1
+      ? Math.min(line.from + column - 1, line.to)
+      : line.from;
     view.dispatch({
-      selection: { anchor: line.from },
-      effects: EditorView.scrollIntoView(line.from, { y: 'center' }),
+      selection: { anchor: offset },
+      effects: EditorView.scrollIntoView(offset, { y: 'center' }),
     });
     view.focus();
     return true;

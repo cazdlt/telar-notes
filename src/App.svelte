@@ -13,6 +13,13 @@
   import Settings from './components/Settings.svelte';
   import { api } from './lib/api';
   import { encodeBase64, pastedImageName } from './lib/attachments';
+  import {
+    buildDeepLinkUrl,
+    buildSyncedLocationUrl,
+    parseDeepLink,
+    parseHashTarget,
+    resolveDeepLinkPath,
+  } from './lib/deep-link';
   import { newDrawingContent, newDrawingFilename } from './lib/drawings';
   import { excalidrawRenderer } from './lib/excalidraw-renderer';
   import { folderNotePath, folderNoteRename, withFolderNotes } from './lib/folder-notes';
@@ -281,12 +288,26 @@
     rebuildGraph();
   }
 
-  async function openFile(path: string, anchor?: string, line?: number): Promise<void> {
+  function syncLocationUrl(path: string | null): void {
+    const next = buildSyncedLocationUrl(window.location.href, path);
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== next) {
+      window.history.replaceState(null, '', next);
+    }
+  }
+
+  function handleHashChange(): void {
+    if (!appState.currentFile) return;
+    const target = parseHashTarget(window.location.hash);
+    if (target.anchor) editor?.revealAnchor(target.anchor);
+    else if (target.line !== undefined) editor?.revealLine(target.line, target.column);
+  }
+
+  async function openFile(path: string, anchor?: string, line?: number, column?: number): Promise<void> {
     if (!path) return;
     if (path === appState.currentFile) {
       if (graph) closeGraph();
       if (anchor) editor?.revealAnchor(anchor);
-      else if (line !== undefined) editor?.revealLine(line);
+      else if (line !== undefined) editor?.revealLine(line, column);
       closeSidePanelsOnNarrow();
       return;
     }
@@ -304,6 +325,7 @@
       }
       appState.currentFile = path;
       rememberCurrentFile(path);
+      syncLocationUrl(path);
       recordVisit(path);
       trackRecent(pushRecent(recentOpened, path));
       selectedDir = parentPath(path) || null;
@@ -320,7 +342,7 @@
         editor?.revealAnchor(anchor);
       } else if (line !== undefined) {
         await tick();
-        editor?.revealLine(line);
+        editor?.revealLine(line, column);
       }
     } catch (cause) { error = friendlyError(cause, 'Could not open file.'); }
     finally { loading = false; }
@@ -628,6 +650,18 @@
     } catch (cause) { error = friendlyError(cause, 'Could not copy the path.'); }
   }
 
+  async function copyNoteLink(path: string): Promise<void> {
+    try {
+      const line = path === appState.currentFile ? editor?.currentLine() : undefined;
+      const url = buildDeepLinkUrl(window.location.origin, {
+        path,
+        vault: appState.activeVault,
+        line,
+      });
+      await navigator.clipboard.writeText(url);
+    } catch (cause) { error = friendlyError(cause, 'Could not copy the link.'); }
+  }
+
   async function focusInExplorer(): Promise<void> {
     const path = appState.currentFile;
     if (!path) return;
@@ -874,13 +908,19 @@
         applySettings(migrated);
       } else applySettings(loadedSettings);
       await Promise.all([refreshTree(), refreshLinks()]);
-      await restoreCurrentFile();
-      const initial = new URLSearchParams(location.search).get('open');
-      if (initial) await openFile(initial);
+      const initial = parseDeepLink(location.search, location.hash);
+      if (initial) {
+        if (initial.mode) reading = initial.mode === 'read';
+        const resolved = resolveDeepLinkPath(initial.path, fileSet);
+        await openFile(resolved, initial.anchor, initial.line, initial.column);
+      } else {
+        await restoreCurrentFile();
+      }
     } catch (cause) { error = friendlyError(cause, 'Could not load vault.'); }
     poll = setInterval(syncFromDisk, 2000);
     document.addEventListener('visibilitychange', syncFromDisk);
     window.addEventListener('keydown', globalKey);
+    window.addEventListener('hashchange', handleHashChange);
     document.addEventListener('click', closeContext);
   });
 
@@ -896,6 +936,7 @@
     clearTimeout(searchTimer);
     document.removeEventListener('visibilitychange', syncFromDisk);
     window.removeEventListener('keydown', globalKey);
+    window.removeEventListener('hashchange', handleHashChange);
     document.removeEventListener('click', closeContext);
   });
 </script>
@@ -1014,6 +1055,7 @@
     onRename={rename}
     onReveal={(path) => void api.reveal(path).catch((cause) => error = friendlyError(cause, 'Could not reveal item.'))}
     onCopyPath={(path) => void copyAbsolutePath(path)}
+    onCopyLink={(path) => void copyNoteLink(path)}
     onRemove={remove}
   />
 

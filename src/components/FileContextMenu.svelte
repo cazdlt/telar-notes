@@ -19,6 +19,7 @@
     onRename,
     onReveal,
     onCopyPath,
+    onCopyLink,
     onRemove,
   }: {
     context: ContextMenuState | null;
@@ -31,6 +32,7 @@
     onRename: (path: string) => void;
     onReveal: (path: string) => void;
     onCopyPath: (path: string) => void;
+    onCopyLink: (path: string) => void;
     onRemove: (path: string) => void;
   } = $props();
 
@@ -77,6 +79,11 @@
         <button class="tcm-item" role="menuitem" onclick={() => { const path = context?.path; onClose(); if (path) onReveal(path); }}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h4l1.5 1.5H14v7H2z"/></svg>Reveal in Finder
         </button>
+        {#if !context.isDir}
+          <button class="tcm-item" role="menuitem" onclick={() => { const path = context?.path; onClose(); if (path) onCopyLink(path); }}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.5l3-3"/><path d="M8.5 4.5l1.3-1.3a2.1 2.1 0 013 3L11.5 7.5"/><path d="M7.5 11.5l-1.3 1.3a2.1 2.1 0 01-3-3L4.5 8.5"/></svg>Copy link
+          </button>
+        {/if}
         <button class="tcm-item" role="menuitem" onclick={() => { const path = context?.path; onClose(); if (path) onCopyPath(path); }}>
           <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.2"/><path d="M10.5 5.5v-2a1 1 0 00-1-1h-6a1 1 0 00-1 1v6a1 1 0 001 1h2"/></svg>Copy absolute path
         </button>
