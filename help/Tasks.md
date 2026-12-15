@@ -18,7 +18,7 @@ Todo `[ ]`, in progress `[/]`, done `[x]`, cancelled `[-]`, plus the extra statu
 
 ## Auto-suggest
 
-While typing on a task line, the editor suggests Tasks metadata inline:
+When enabled in **Settings > Plugins > Tasks** (**Auto-suggest in editor**), typing on a task line suggests Tasks metadata inline:
 
 - **Dates** (English and Spanish): type `due`, `scheduled`, `start`, `created`, `done`, or `cancelled` (or `vence`, `programada`, `inicio`) followed by a natural date such as `today`, `tomorrow`, `mañana`, `martes`, `sunday`, `next week`, `+2w`, `en 3 días`, or `15 dic`.
 - **Priorities**: `highest` (🔺), `high` (⏫), `medium` (🔼), `low` (🔽), `lowest` (⏬).

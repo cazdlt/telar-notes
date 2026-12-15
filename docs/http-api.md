@@ -1,6 +1,6 @@
 # Current HTTP contract
 
-This is the minimum contract that must survive frontend migration. It does not freeze internal details or prevent later API versioning.
+Current HTTP API contract for the Telar Notes frontend, CLI, and external clients. It does not freeze internal details or prevent later API versioning.
 
 ## Common rules
 

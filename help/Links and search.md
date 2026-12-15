@@ -16,4 +16,16 @@ Open the graph from the left sidebar to see notes and the links between them.
 
 ## Search
 
-Press `⌘K` for search. Modes: all, title, content, tags and links. `⌘P` opens title search and `⌘F` on an open note finds inside it.
+Press `⌘K` for search (`⌘⇧P` for titles, `⌘⇧F` for content). Modes: all, title, content, tags and links — or prefix a query with `/`, `[[`, or `#` to jump straight to content, links, or tags. `⌘F` on an open note finds inside it.
+
+## Deep links
+
+Right-click any file in the explorer and choose **Copy link** to copy a direct URL (including the current line if that file is open).
+
+Supported URL parameters and fragments:
+
+- `/?open=folder/Note.md:42` or `/?open=folder/Note.md:42:8` (also `?file=...`, or `/?open=folder/Note` when unique)
+- `/?open=folder/Note.md&heading=Heading` or `/?open=folder/Note.md#Heading`
+- `/?open=folder/Note.md&block=id` or `/?open=folder/Note.md#^id`
+- `/?vault=name&open=folder/Note&mode=read` (`read` or `edit`)
+- Fragment shortcuts on the current note: `#L42`, `#L42C8`, `#Heading`, `#^id`

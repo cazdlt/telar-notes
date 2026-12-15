@@ -14,7 +14,6 @@ A local-first web editor for Markdown vaults, built with a Python backend and a 
 - File/folder creation, rename, move, and recoverable deletion (`.trash/`)
 - Pasted images and local embeds
 - Markdown tasks and task queries
-- Bundled `telar-vault` agent skill and zero-dependency CLI for section-level reads, surgical note patches, and task management over HTTP
 - Mermaid diagrams and `.excalidraw` / `.excalidraw.md` editing
 - Themes, font-size controls, reading mode, and multi-vault switching
 - Deep links to notes, lines (`file:line` / `file:line:col`), headings, and block IDs
@@ -26,6 +25,12 @@ A local-first web editor for Markdown vaults, built with a Python backend and a 
 - Python 3.13+ and [`uv`](https://docs.astral.sh/uv/)
 - Node.js and npm (only required when building from source or running JS tests; not needed for prebuilt releases)
 - A modern browser
+
+The bundled [`help/`](./help/Home.md) vault (also accessible via **Settings > Open docs**) documents day-to-day editor features, shortcuts, tasks, and deep links.
+
+### External network requests (Google Fonts)
+
+The frontend loads interface fonts at runtime from Google Fonts (`fonts.googleapis.com` and `fonts.gstatic.com`). Everything else is bundled locally. If you run offline or block external font requests, the browser will fall back to local system fonts.
 
 ## Install (prebuilt release)
 
@@ -42,26 +47,10 @@ telar                        # uses configured vault, TELAR_VAULT, or current di
 telar --vault /path/to/vault # explicit vault
 telar version                # installed version
 telar doctor                 # check Python, build, config, vaults, and port
+telar skill install          # optionally install telar-vault skill (agents, claude, codex)
 telar upgrade                # upgrade to latest release (or --version vX.Y.Z)
 telar uninstall              # remove app & binary (add --purge to also remove ~/.config/telar)
 ```
-
-## Deep links
-
-Open a specific note, line, heading, or block directly via URL:
-
-- `/?open=projects/telar.md:42` or `/?open=projects/telar.md:42:8` (also `?file=...`)
-- `/?open=projects/telar.md&line=42&col=8`
-- `/?open=projects/telar.md&heading=Architecture` or `/?open=projects/telar.md#Architecture`
-- `/?open=projects/telar.md&block=task-1` or `/?open=projects/telar.md#^task-1`
-- `/?vault=personal&open=projects/telar&mode=read` (`read` or `edit`; omits `.md` when unique)
-- Fragment shortcuts on the current note: `#L42`, `#L42C8`, `#Heading`, `#^block-id`
-
-Right-click any file in the explorer and choose **Copy link** to copy a direct link (including the current line if that file is open).
-
-### External network requests (Google Fonts)
-
-The frontend loads interface fonts at runtime from Google Fonts (`fonts.googleapis.com` and `fonts.gstatic.com`). Everything else is bundled locally. If you run offline or block external font requests, the browser will fall back to local system fonts.
 
 ## Running locally
 
@@ -154,8 +143,16 @@ For remote self-hosted setups (e.g. Tailscale + Caddy with `TELAR_ALLOWED_HOSTS`
 Telar Notes bundles a generic agent skill in [`skills/telar-vault/`](./skills/telar-vault/SKILL.md) with a zero-dependency Python 3 CLI (`skills/telar-vault/scripts/telar_cli.py`) for coding agents (Claude Code, Codex, etc.) or terminal use:
 
 ```bash
-# Install via the open skills CLI, or clone this repo and symlink skills/telar-vault
-npx skills add <owner>/telar-notes --skill telar-vault
+# Interactive selector (agents, claude, codex) or explicit target flags
+telar skill install
+telar skill install --target claude,codex
+telar skill install --all
+telar skill install --dir ./.claude/skills --copy
+telar skill status
+telar skill uninstall --target claude
+
+# Or install via the open skills CLI without installing Telar Notes locally
+npx skills add cazdlt/telar-notes --skill telar-vault
 
 # Point to a local or private self-hosted Telar instance
 export TELAR_URL=https://telar.example.com
@@ -175,6 +172,7 @@ See [`docs/http-api.md`](./docs/http-api.md) for the underlying note outline, se
 - `scripts/build-release.sh`, `install.sh`: prebuilt release packager and standalone installer
 - `scripts/deploy.sh`, `scripts/upgrade.sh`: Docker deployment and upgrade helpers
 - `tests/python/`: HTTP API, MCP, and backend tests (frontend tests live beside source as `src/**/*.test.ts`)
+- `help/`: bundled user guide Markdown vault
 - `docs/`: HTTP API contract, MCP guide, and task reference documentation
 
 ## Quality checks
