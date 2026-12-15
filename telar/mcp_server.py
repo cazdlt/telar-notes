@@ -11,7 +11,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from telar.config import atomic_write_text, vault_settings
+from telar.config import HELP_DIR, atomic_write_text, vault_settings
 from telar.deps import AppState
 from telar.links import update_links_index
 from telar.search import search_notes as run_search_notes
@@ -63,6 +63,8 @@ Recommended workflow:
 4. Edit surgically with `patch_note`, `add_task`, or `update_task`. Use
    `dry_run=true` to preview unified diffs and `base_revision` for optimistic
    locking on concurrent edits.
+5. Call `read_help` for Telar Notes syntax and conventions (tasks, task references,
+   deep links, daily notes).
 
 Multi-vault:
 - Call `list_vaults` to see available vaults. Pass `vault="<name>"` on any tool
@@ -148,6 +150,25 @@ def create_mcp_server(state: AppState) -> MCPServer:
         description="Read, search, create, and surgically edit Markdown notes and Obsidian tasks in Telar Notes vaults.",
         instructions=MCP_INSTRUCTIONS,
     )
+
+    @mcp.tool(annotations=_READ_ONLY)
+    def read_help(topic: str | None = None) -> dict[str, Any]:
+        """List Telar Notes help topics or read a help page by topic name."""
+        help_root = HELP_DIR.resolve()
+        if not help_root.is_dir():
+            raise ToolError("help folder not found")
+        pages = sorted(help_root.glob("*.md"), key=lambda p: p.stem.lower())
+        if not topic or not topic.strip():
+            return {"topics": [p.stem for p in pages]}
+        needle = topic.strip().lower()
+        for page in pages:
+            if page.stem.lower() == needle or page.name.lower() == needle:
+                return {
+                    "topic": page.stem,
+                    "path": page.name,
+                    "content": page.read_text(),
+                }
+        raise ToolError(f"help topic not found: {topic}")
 
     @mcp.tool(annotations=_READ_ONLY)
     def list_vaults(ctx: Context) -> dict[str, Any]:

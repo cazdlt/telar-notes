@@ -69,6 +69,7 @@ On `initialize`, the server sends built-in `instructions` that guide clients to:
 | Tool | Key parameters | Description |
 |---|---|---|
 | `list_vaults` | *(none)* | List configured vault names (`name`, optional `icon`), `active`, and `default`. Host filesystem paths are omitted. |
+| `read_help` | `topic?` | List bundled help topics (when `topic` is omitted) or read a help page (e.g. `"Tasks"`, `"Deep links"`). |
 | `list_files` | `vault?` | Visible file and directory tree (skips dotfiles, `.trash/`, `links-index.json`). |
 | `recent_files` | `sort?` (`modified` \| `created`), `limit?` (1–500, default 20), `vault?` | Recently modified or created notes and media files, newest first. |
 | `search_notes` | `query`, `mode?` (`all` \| `title` \| `content` \| `tags` \| `links`), `vault?` | Search across the vault. |
@@ -102,4 +103,4 @@ All write tools perform atomic writes, update the link index, and invalidate the
 Telar also bundles a zero-dependency CLI skill in [`skills/telar-vault/`](../skills/telar-vault/SKILL.md):
 
 - **Use `/mcp`** when your client supports Streamable HTTP MCP (zero client-side setup, works without a shell, automatic schema updates when Telar is upgraded).
-- **Use `skills/telar-vault`** when working in a shell-driven agent without MCP support, or when you want to pipe/script vault operations from the terminal.
+- **Use `skills/telar-vault`** when working in a shell-driven agent without MCP support, or when you want to pipe/script vault operations from the terminal. Install it locally via `telar skill install` (for `agents`, `claude`, or `codex`) or `npx skills add cazdlt/telar-notes --skill telar-vault`.

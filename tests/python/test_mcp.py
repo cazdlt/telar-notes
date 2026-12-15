@@ -158,6 +158,7 @@ def test_initialize_and_list_tools(mcp_harness: McpHarness) -> None:
     names = {tool["name"] for tool in tools_body["result"]["tools"]}
     assert names == {
         "list_vaults",
+        "read_help",
         "list_files",
         "recent_files",
         "search_notes",
@@ -414,3 +415,20 @@ def test_mcp_allows_configured_tailscale_host() -> None:
         assert "tools" in body["result"]
     finally:
         harness.close()
+
+
+def test_read_help(mcp_harness: McpHarness) -> None:
+    is_err, listed = mcp_harness.call_tool("read_help", {})
+    assert not is_err
+    assert "Home" in listed["topics"]
+    assert "Tasks" in listed["topics"]
+
+    is_err, page = mcp_harness.call_tool("read_help", {"topic": "tasks"})
+    assert not is_err
+    assert page["topic"] == "Tasks"
+    assert page["path"] == "Tasks.md"
+    assert "# Tasks" in page["content"]
+
+    is_err, missing = mcp_harness.call_tool("read_help", {"topic": "../secret"})
+    assert is_err
+    assert "help topic not found" in missing
