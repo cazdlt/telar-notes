@@ -17,14 +17,47 @@ A local-first web editor for Markdown vaults, built with a Python backend and a 
 - Bundled `telar-vault` agent skill and zero-dependency CLI for section-level reads, surgical note patches, and task management over HTTP
 - Mermaid diagrams and `.excalidraw` / `.excalidraw.md` editing
 - Themes, font-size controls, reading mode, and multi-vault switching
+- Deep links to notes, lines (`file:line` / `file:line:col`), headings, and block IDs
 - macOS Finder reveal for files and folders
 - Built-in Streamable HTTP MCP server (`/mcp`) and optional CLI skill (`skills/telar-vault/`) for AI clients
 
 ## Requirements
 
 - Python 3.13+ and [`uv`](https://docs.astral.sh/uv/)
-- Node.js and npm (for building the frontend and running JS tests)
+- Node.js and npm (only required when building from source or running JS tests; not needed for prebuilt releases)
 - A modern browser
+
+## Install (prebuilt release)
+
+Install the latest prebuilt GitHub Release (requires `uv`, no Node.js or git clone needed):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/cazdlt/telar-notes/main/install.sh | sh
+```
+
+The installer verifies `SHA256SUMS`, sets up the isolated environment under `~/.local/share/telar-notes`, and places the `telar` executable in `~/.local/bin/telar`.
+
+```bash
+telar                        # uses configured vault, TELAR_VAULT, or current directory (.)
+telar --vault /path/to/vault # explicit vault
+telar version                # installed version
+telar doctor                 # check Python, build, config, vaults, and port
+telar upgrade                # upgrade to latest release (or --version vX.Y.Z)
+telar uninstall              # remove app & binary (add --purge to also remove ~/.config/telar)
+```
+
+## Deep links
+
+Open a specific note, line, heading, or block directly via URL:
+
+- `/?open=projects/telar.md:42` or `/?open=projects/telar.md:42:8` (also `?file=...`)
+- `/?open=projects/telar.md&line=42&col=8`
+- `/?open=projects/telar.md&heading=Architecture` or `/?open=projects/telar.md#Architecture`
+- `/?open=projects/telar.md&block=task-1` or `/?open=projects/telar.md#^task-1`
+- `/?vault=personal&open=projects/telar&mode=read` (`read` or `edit`; omits `.md` when unique)
+- Fragment shortcuts on the current note: `#L42`, `#L42C8`, `#Heading`, `#^block-id`
+
+Right-click any file in the explorer and choose **Copy link** to copy a direct link (including the current line if that file is open).
 
 ### External network requests (Google Fonts)
 
@@ -139,6 +172,7 @@ See [`docs/http-api.md`](./docs/http-api.md) for the underlying note outline, se
 - `excalidraw-editor.html`, `src/excalidraw/`: isolated Excalidraw iframe
 - `skills/telar-vault/`: bundled agent skill and zero-dependency `telar_cli.py` client
 - `scripts/dev.sh`: development server launcher
+- `scripts/build-release.sh`, `install.sh`: prebuilt release packager and standalone installer
 - `scripts/deploy.sh`, `scripts/upgrade.sh`: Docker deployment and upgrade helpers
 - `tests/python/`: HTTP API, MCP, and backend tests (frontend tests live beside source as `src/**/*.test.ts`)
 - `docs/`: HTTP API contract, MCP guide, and task reference documentation
