@@ -376,3 +376,44 @@ def test_date_range_resolves_relative_and_explicit_ranges():
     for invalid in ("2026-02-30", "2026-W99", "next friday", ""):
         with pytest.raises(task_query.UnsupportedInstruction):
             task_query.date_range(invalid, friday)
+
+
+def test_tasks_add_sets_created_date_and_disabled_blocks_routes(api):
+    api.request("POST", "/api/note", {"path": "todo.md", "content": "# Todo\n"})
+    status, added = api.request(
+        "POST",
+        "/api/tasks/add",
+        {"path": "todo.md", "description": "With created date"},
+    )
+    assert status == 200
+    assert "➕ " in (api.work / "todo.md").read_text()
+
+    _, settings = api.request("GET", "/api/settings")
+    vs = {"plugins": {**settings["vault_settings"]["plugins"]}}
+    vs["plugins"]["tasks"] = {**vs["plugins"]["tasks"], "enabled": False}
+    api.request(
+        "POST",
+        "/api/settings",
+        {"preferences": settings["preferences"], "vault_settings": vs},
+    )
+
+    for method, url, body in (
+        ("GET", "/api/tasks?query=not%20done", None),
+        ("GET", "/api/tasks/block?path=todo.md&id=x", None),
+        ("POST", "/api/tasks/add", {"path": "todo.md", "description": "Blocked"}),
+        (
+            "POST",
+            "/api/tasks/update",
+            {
+                "location": {"path": "todo.md", "line": 1, "expected": "# Todo"},
+                "patch": {},
+            },
+        ),
+        (
+            "POST",
+            "/api/tasks/block-id",
+            {"location": {"path": "todo.md", "line": 1, "expected": "# Todo"}},
+        ),
+    ):
+        err_status, _ = api.request(method, url, body)
+        assert err_status == 409, (method, url)

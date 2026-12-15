@@ -364,29 +364,41 @@ def create_mcp_server(state: AppState) -> MCPServer:
             settings["format"],
             settings["template"],
         )
-        if not all(
-            isinstance(value, str)
-            and value
-            and not pathlib.PurePosixPath(value).is_absolute()
-            for value in (folder, pattern, template_path)
+        if (
+            not isinstance(folder, str)
+            or not isinstance(pattern, str)
+            or not isinstance(template_path, str)
+            or not pattern.strip()
+            or pathlib.PurePosixPath(folder).is_absolute()
+            or pathlib.PurePosixPath(pattern).is_absolute()
+            or (template_path and pathlib.PurePosixPath(template_path).is_absolute())
         ):
             raise ToolError("invalid periodic notes settings")
+        clean_folder = folder.strip("/")
+        note_name = f"{format_periodic_date(dt, pattern)}.md"
         relative = (
-            pathlib.PurePosixPath(folder) / f"{format_periodic_date(dt, pattern)}.md"
+            pathlib.PurePosixPath(clean_folder) / note_name
+            if clean_folder
+            else pathlib.PurePosixPath(note_name)
         )
         try:
             target = resolve_vault_path(vault_path, str(relative))
-            source = resolve_vault_path(vault_path, template_path).resolve()
+            source = (
+                resolve_vault_path(vault_path, template_path).resolve()
+                if template_path.strip()
+                else None
+            )
         except ValueError as error:
             raise ToolError("periodic note path is outside the vault") from error
         created = False
         if not target.exists():
-            if not source.is_file():
-                raise ToolError("daily template not found")
-            try:
-                rendered = render_periodic_template(source.read_text(), dt)
-            except UnicodeDecodeError as error:
-                raise ToolError("daily template is not text") from error
+            if source is not None and source.is_file():
+                try:
+                    rendered = render_periodic_template(source.read_text(), dt)
+                except UnicodeDecodeError as error:
+                    raise ToolError("daily template is not text") from error
+            else:
+                rendered = ""
             atomic_write_text(target, rendered)
             update_links_index(vault_path, relative.as_posix(), rendered)
             invalidate_tasks(vault_path, relative.as_posix())
@@ -454,7 +466,10 @@ def create_mcp_server(state: AppState) -> MCPServer:
         if heading is not None:
             payload["heading"] = heading
         try:
-            return add_task_line(vault_path, payload)
+            settings = vault_settings(state.config.load(), vault_path)["plugins"][
+                "tasks"
+            ]
+            return add_task_line(vault_path, payload, settings)
         except (TaskLocationError, ValueError) as error:
             raise ToolError(str(error)) from error
 

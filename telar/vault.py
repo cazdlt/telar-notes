@@ -8,6 +8,7 @@ import itertools
 import os
 import pathlib
 import re
+import shutil
 from collections.abc import Iterator
 from datetime import datetime
 from typing import Any
@@ -309,6 +310,7 @@ def vaults_payload(
             None,
         ),
         "default": default if default in names else names[0],
+        "can_pick_folder": bool(shutil.which("osascript")),
     }
 
 

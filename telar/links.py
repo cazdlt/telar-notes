@@ -206,6 +206,23 @@ def update_links_index(vault: pathlib.Path, rel_path: str, content: str) -> None
     write_links_index(vault, index)
 
 
+def remove_from_links_index(vault: pathlib.Path, rel_path: str) -> None:
+    """Remove a deleted or moved note from the link index."""
+    if rel_path.endswith(".excalidraw.md"):
+        return
+    index = load_links_index(vault)
+    entry = index.pop(rel_path, None)
+    if entry is None:
+        return
+    for target in entry.get("links_to", []):
+        if target in index and rel_path in index[target]["linked_from"]:
+            index[target]["linked_from"].remove(rel_path)
+    for source in entry.get("linked_from", []):
+        if source in index and rel_path in index[source]["links_to"]:
+            index[source]["links_to"].remove(rel_path)
+    write_links_index(vault, index)
+
+
 def bfs_links(index: dict[str, Any], start: str, hops: int) -> list[str]:
     """Return notes reachable within ``hops`` steps in the undirected link graph."""
     visited: set[str] = set()

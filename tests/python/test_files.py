@@ -309,3 +309,44 @@ def test_attachment_folder_is_only_read_from_obsidian_on_import(api):
     assert settings["vault_settings"]["files"]["attachment_folder"] == "/"
     _, imported = api.request("POST", "/api/settings/import-obsidian", {})
     assert imported["vault_settings"]["files"]["attachment_folder"] == "./adjuntos"
+
+
+def test_rename_updates_links_index_and_invalidates_tasks(api):
+    api.request(
+        "POST",
+        "/api/note",
+        {"path": "source.md", "content": "- [ ] Buy milk\n[[target]]"},
+    )
+    api.request("POST", "/api/note", {"path": "target.md", "content": "# Target"})
+    _, tasks_before = api.request("GET", "/api/tasks?query=not%20done")
+    assert [t["location"]["path"] for t in tasks_before["tasks"]] == ["source.md"]
+
+    status, _ = api.request(
+        "POST", "/api/rename", {"from": "source.md", "to": "moved.md"}
+    )
+    assert status == 200
+
+    _, links = api.request("GET", "/api/links")
+    assert "source.md" not in links
+    assert links["moved.md"]["links_to"] == ["target.md"]
+    assert links["target.md"]["linked_from"] == ["moved.md"]
+
+    _, tasks_after = api.request("GET", "/api/tasks?query=not%20done")
+    assert [t["location"]["path"] for t in tasks_after["tasks"]] == ["moved.md"]
+
+
+def test_delete_removes_from_links_index_and_invalidates_tasks(api):
+    api.request("POST", "/api/note", {"path": "a.md", "content": "- [ ] Task A\n[[b]]"})
+    api.request("POST", "/api/note", {"path": "b.md", "content": "# B"})
+    _, tasks_before = api.request("GET", "/api/tasks?query=not%20done")
+    assert [t["location"]["path"] for t in tasks_before["tasks"]] == ["a.md"]
+
+    status, _ = api.request("POST", "/api/delete", {"path": "a.md"})
+    assert status == 200
+
+    _, links = api.request("GET", "/api/links")
+    assert "a.md" not in links
+    assert links["b.md"]["linked_from"] == []
+
+    _, tasks_after = api.request("GET", "/api/tasks?query=not%20done")
+    assert tasks_after["tasks"] == []

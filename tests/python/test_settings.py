@@ -75,8 +75,27 @@ def test_settings_and_periodic_note_template(api):
     assert status == 200
     status, created = api.request("POST", "/api/periodic/today", {"date": "2026-08-12"})
     assert status == 200
-    assert created["path"] == "diario/2026/08/2026-08-12.md"
+    assert created["path"] == "daily/2026/08/2026-08-12.md"
     assert "2026/08/12 {{query.file.filenameWithoutExtension}}" in created["content"]
+
+    # Empty folder creates at vault root; missing template falls back to blank note.
+    vault_settings = {"plugins": {**settings["vault_settings"]["plugins"]}}
+    vault_settings["plugins"]["periodic-notes"] = {
+        "enabled": True,
+        "folder": "",
+        "format": "YYYY-MM-DD",
+        "template": "templates/missing.md",
+    }
+    status, _ = api.request(
+        "POST",
+        "/api/settings",
+        {"preferences": settings["preferences"], "vault_settings": vault_settings},
+    )
+    assert status == 200
+    status, blank = api.request("POST", "/api/periodic/today", {"date": "2026-08-13"})
+    assert status == 200
+    assert blank["path"] == "2026-08-13.md"
+    assert blank["content"] == ""
 
 
 def test_recent_files_plugin_settings_default_and_validate(api):
@@ -224,7 +243,6 @@ def test_import_obsidian_imports_plugins_and_ignores_invalid_data(api):
     }
     assert vault_settings["plugins"]["tasks"] == {
         "enabled": False,
-        "next_status_symbol": "/",
         "set_done_date": False,
         "set_cancelled_date": True,
         "set_created_date": False,

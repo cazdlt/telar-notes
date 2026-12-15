@@ -143,7 +143,6 @@ def test_endpoints_return_expected_error_statuses(api):
         ),
         ("POST", "/api/settings", {}, 400),
         ("POST", "/api/periodic/today", {"date": "not-a-date"}, 400),
-        ("POST", "/api/periodic/today", {"date": "2026-08-12"}, 409),
         ("POST", "/api/tasks/update", {"location": {}}, 400),
         (
             "POST",

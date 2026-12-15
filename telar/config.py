@@ -85,7 +85,6 @@ class TasksSettings(_FallbackModel):
     """Settings for the Tasks plugin."""
 
     enabled: bool = True
-    next_status_symbol: str = "x"
     set_done_date: bool = True
     set_cancelled_date: bool = True
     set_created_date: bool = True
@@ -96,7 +95,7 @@ class PeriodicNotesSettings(_FallbackModel):
     """Settings for the Periodic Notes plugin."""
 
     enabled: bool = True
-    folder: str = "diario"
+    folder: str = "daily"
     format: str = "YYYY/MM/YYYY-MM-DD"
     template: str = "templates/daily.md"
 
@@ -309,7 +308,6 @@ def import_obsidian_settings(
             daily = external
         else:
             mapping = {
-                "nextStatusSymbol": "next_status_symbol",
                 "setDoneDate": "set_done_date",
                 "setCancelledDate": "set_cancelled_date",
                 "setCreatedDate": "set_created_date",

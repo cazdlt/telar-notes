@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import datetime
+
 import pytest
 
 
@@ -28,12 +30,17 @@ def test_tasks_add_canonical_order_priority_dates_tags_block_id(api):
     assert res["task"]["block_id"] == "ship-api"
     assert res["task"]["priority"] == "⏫"
     assert res["task"]["tags"] == ["work", "api"]
-    assert res["task"]["dates"] == {"due": "2026-12-01", "scheduled": "2026-11-25"}
+    today = datetime.date.today().isoformat()
+    assert res["task"]["dates"] == {
+        "due": "2026-12-01",
+        "scheduled": "2026-11-25",
+        "created": today,
+    }
     assert "--- a/project.md" in res["diff"]
     assert "+++ b/project.md" in res["diff"]
     assert (
         note.read_text().splitlines()[-1]
-        == "- [/] Ship API #work #api ⏫ 📅 2026-12-01 ⏳ 2026-11-25 ^ship-api"
+        == f"- [/] Ship API #work #api ⏫ 📅 2026-12-01 ⏳ 2026-11-25 ➕ {today} ^ship-api"
     )
 
     # Duplicate block_id in same file -> 409
@@ -124,6 +131,7 @@ def test_tasks_add_children_and_section_anchors(api):
     )
     assert status == 200
 
+    today = datetime.date.today().isoformat()
     lines = note.read_text().splitlines()
     assert lines == [
         "---",
@@ -135,13 +143,13 @@ def test_tasks_add_children_and_section_anchors(api):
         "# Planificación",
         "## Tareas",
         "- [ ] Existing",
-        "- [ ] Child task",
+        f"- [ ] Child task ➕ {today}",
         "  - [ ] Sub 1",
         "  Note line",
         "",
-        "- [ ] Before otros",
+        f"- [ ] Before otros ➕ {today}",
         "# Otros",
-        "- [ ] Top of otros",
+        f"- [ ] Top of otros ➕ {today}",
     ]
 
     # Heading inside code fence should not match
@@ -171,7 +179,8 @@ def test_tasks_add_dry_run_and_validation_errors(api):
     assert status == 200
     assert res["dry_run"] is True
     assert res["embed"] == "![[project#^preview-only]]"
-    assert "+- [ ] Preview only ^preview-only" in res["diff"]
+    today = datetime.date.today().isoformat()
+    assert f"+- [ ] Preview only ➕ {today} ^preview-only" in res["diff"]
     assert note.read_text() == original
 
     # Path traversal -> 403

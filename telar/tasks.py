@@ -230,11 +230,13 @@ def task_index(vault: pathlib.Path) -> list[dict[str, Any]]:
 
 
 def invalidate_tasks(vault: pathlib.Path, rel: str) -> None:
-    """Drop cached task records for one modified note."""
+    """Drop cached task records for one modified note or directory."""
     with _TASK_CACHE_LOCK:
         entry = _TASK_INDEX_CACHE.get(str(vault.resolve()))
         if entry:
-            entry.pop(rel, None)
+            prefix = rel.rstrip("/") + "/"
+            for key in [k for k in entry if k == rel or k.startswith(prefix)]:
+                entry.pop(key, None)
 
 
 def parse_iso_date(value: str) -> datetime:
@@ -597,7 +599,11 @@ def _insert_lines(lines: list[str], idx: int, new_lines: list[str]) -> list[str]
     return result[:idx] + new_lines + result[idx:]
 
 
-def add_task_line(vault: pathlib.Path, payload: dict[str, Any]) -> dict[str, Any]:
+def add_task_line(
+    vault: pathlib.Path,
+    payload: dict[str, Any],
+    settings: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Format and insert a new Obsidian Tasks line into an existing note."""
     rel = payload.get("path")
     if not isinstance(rel, str) or not rel.strip():
@@ -642,6 +648,12 @@ def add_task_line(vault: pathlib.Path, payload: dict[str, Any]) -> dict[str, Any
                     raise ValueError(f"invalid date for {key}")
                 parse_iso_date(val)
                 date_parts.append(f" {emoji} {val}")
+    if (
+        settings
+        and settings.get("set_created_date")
+        and not (isinstance(dates_raw, dict) and dates_raw.get("created"))
+    ):
+        date_parts.append(f" ➕ {datetime.now().strftime('%Y-%m-%d')}")
 
     tags_raw = payload.get("tags")
     tag_parts: list[str] = []

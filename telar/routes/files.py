@@ -15,7 +15,12 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from telar.config import atomic_write_text, vault_settings
 from telar.deps import StateDep, VaultDep, api_error
-from telar.links import update_links_index
+from telar.links import (
+    build_links_index,
+    remove_from_links_index,
+    update_links_index,
+    write_links_index,
+)
 from telar.schemas import (
     AttachRequest,
     NotePatchRequest,
@@ -234,27 +239,41 @@ def post_periodic_today(
         settings["format"],
         settings["template"],
     )
-    if not all(
-        isinstance(value, str)
-        and value
-        and not pathlib.PurePosixPath(value).is_absolute()
-        for value in (folder, pattern, template_path)
+    if (
+        not isinstance(folder, str)
+        or not isinstance(pattern, str)
+        or not isinstance(template_path, str)
+        or not pattern.strip()
+        or pathlib.PurePosixPath(folder).is_absolute()
+        or pathlib.PurePosixPath(pattern).is_absolute()
+        or (template_path and pathlib.PurePosixPath(template_path).is_absolute())
     ):
         return api_error(400, "invalid periodic notes settings")
-    relative = pathlib.PurePosixPath(folder) / f"{format_periodic_date(dt, pattern)}.md"
+    clean_folder = folder.strip("/")
+    note_name = f"{format_periodic_date(dt, pattern)}.md"
+    relative = (
+        pathlib.PurePosixPath(clean_folder) / note_name
+        if clean_folder
+        else pathlib.PurePosixPath(note_name)
+    )
     try:
         target = resolve_vault_path(vault, str(relative))
-        source = resolve_vault_path(vault, template_path).resolve()
+        source = (
+            resolve_vault_path(vault, template_path).resolve()
+            if template_path.strip()
+            else None
+        )
     except ValueError:
         return api_error(400, "path outside vault")
     created = False
     if not target.exists():
-        if not source.is_file():
-            return api_error(409, "daily template not found")
-        try:
-            content = render_periodic_template(source.read_text(), dt)
-        except UnicodeDecodeError:
-            return api_error(415, "daily template is not text")
+        if source is not None and source.is_file():
+            try:
+                content = render_periodic_template(source.read_text(), dt)
+            except UnicodeDecodeError:
+                return api_error(415, "daily template is not text")
+        else:
+            content = ""
         atomic_write_text(target, content)
         update_links_index(vault, relative.as_posix(), content)
         invalidate_tasks(vault, relative.as_posix())
@@ -350,6 +369,16 @@ def post_rename(
         return api_error(409, "exists")
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(src), str(dst))
+    src_rel = src.relative_to(vault).as_posix()
+    dst_rel = dst.relative_to(vault).as_posix()
+    invalidate_tasks(vault, src_rel)
+    invalidate_tasks(vault, dst_rel)
+    if dst.is_dir():
+        write_links_index(vault, build_links_index(vault))
+    else:
+        remove_from_links_index(vault, src_rel)
+        if dst_rel.endswith(".md"):
+            update_links_index(vault, dst_rel, dst.read_text(errors="replace"))
     return JSONResponse({"ok": True})
 
 
@@ -365,11 +394,18 @@ def post_delete(
         return api_error(400, "path outside vault")
     if not target.exists():
         return api_error(404, "not found")
+    was_dir = target.is_dir()
+    rel = target.relative_to(vault).as_posix()
     trash_dir = vault / ".trash"
     trash_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     dest = trash_dir / f"{stamp}-{target.name}"
     shutil.move(str(target), str(dest))
+    invalidate_tasks(vault, rel)
+    if was_dir:
+        write_links_index(vault, build_links_index(vault))
+    else:
+        remove_from_links_index(vault, rel)
     return JSONResponse(
         {"ok": True, "trashed": str(dest.relative_to(vault).as_posix())}
     )

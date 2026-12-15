@@ -23,23 +23,33 @@ from telar.vault import resolve_vault_path
 router = APIRouter()
 
 
+def _tasks_settings(state: StateDep, vault: VaultDep) -> dict[str, Any]:
+    return vault_settings(state.config.load(), vault)["plugins"]["tasks"]
+
+
 @router.get("/api/tasks")
 def get_tasks(
+    state: StateDep,
     vault: VaultDep,
     query: Annotated[str, Query()] = "",
     source: Annotated[str | None, Query()] = None,
-) -> dict[str, Any]:
+) -> Response:
     """Execute a Tasks query against the active vault."""
-    return query_tasks(vault, query, source)
+    if not _tasks_settings(state, vault)["enabled"]:
+        return api_error(409, "Tasks is disabled")
+    return JSONResponse(query_tasks(vault, query, source))
 
 
 @router.get("/api/tasks/block")
 def get_task_block(
+    state: StateDep,
     vault: VaultDep,
     path: Annotated[str, Query()] = "",
     block_id: Annotated[str, Query(alias="id")] = "",
 ) -> Response:
     """Return the task record matching ``^id`` in ``path``."""
+    if not _tasks_settings(state, vault)["enabled"]:
+        return api_error(409, "Tasks is disabled")
     try:
         target = resolve_vault_path(vault, path)
     except ValueError:
@@ -58,11 +68,15 @@ def get_task_block(
 @router.post("/api/tasks/add")
 def post_tasks_add(
     body: TaskAddRequest,
+    state: StateDep,
     vault: VaultDep,
 ) -> Response:
     """Format and insert a new task line into an existing note."""
+    settings = _tasks_settings(state, vault)
+    if not settings["enabled"]:
+        return api_error(409, "Tasks is disabled")
     try:
-        result = add_task_line(vault, body.model_dump(exclude_none=True))
+        result = add_task_line(vault, body.model_dump(exclude_none=True), settings)
     except TaskLocationError:
         raise
     except ValueError as error:
@@ -77,7 +91,9 @@ def post_tasks_update(
     vault: VaultDep,
 ) -> Response:
     """Apply a status, date, or priority patch to a task line."""
-    settings = vault_settings(state.config.load(), vault)["plugins"]["tasks"]
+    settings = _tasks_settings(state, vault)
+    if not settings["enabled"]:
+        return api_error(409, "Tasks is disabled")
     try:
         result = update_task_line(
             vault, body.location, body.patch, settings, dry_run=body.dry_run
@@ -92,7 +108,10 @@ def post_tasks_update(
 @router.post("/api/tasks/block-id")
 def post_tasks_block_id(
     body: TaskBlockIdRequest,
+    state: StateDep,
     vault: VaultDep,
 ) -> Response:
     """Ensure a task line has a unique ``^id`` block identifier."""
+    if not _tasks_settings(state, vault)["enabled"]:
+        return api_error(409, "Tasks is disabled")
     return JSONResponse(ensure_task_block_id(vault, body.location))
