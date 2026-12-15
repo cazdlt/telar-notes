@@ -7,6 +7,7 @@ export type LivePreviewOptions = {
   reading: () => boolean;
   persistent: () => boolean;
   drawings: () => boolean;
+  tasks?: () => boolean;
   drawingWidth: () => number;
   openFile: (path: string, anchor?: string, line?: number) => void;
   openDrawing: (path: string) => void;

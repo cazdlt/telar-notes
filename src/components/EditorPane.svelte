@@ -3,6 +3,7 @@
   import GraphView from './GraphView.svelte';
   import MarkdownEditor from './MarkdownEditor.svelte';
   import { api } from '../lib/api';
+  import { modKey } from '../lib/platform';
   import type { Graph } from '../lib/graph';
 
   let {
@@ -26,9 +27,12 @@
     fontSize,
     fileSet,
     reading,
+    theme,
     persistentLivePreview,
     drawingsEnabled,
+    tasksEnabled,
     taskAutoSuggestEnabled,
+    periodicEnabled,
     drawingWidth,
     error,
     conflict,
@@ -48,6 +52,9 @@
     onDismissError,
     onReloadExternal,
     onOverwriteWithLocal,
+    onNewNote,
+    onOpenDaily,
+    onOpenDocs,
   }: {
     editor: MarkdownEditor | undefined;
     drawingEditor: ExcalidrawEditor | undefined;
@@ -69,9 +76,12 @@
     fontSize: number;
     fileSet: Set<string>;
     reading: boolean;
+    theme: 'light' | 'dark';
     persistentLivePreview: boolean;
     drawingsEnabled: boolean;
+    tasksEnabled: boolean;
     taskAutoSuggestEnabled: boolean;
+    periodicEnabled: boolean;
     drawingWidth: number;
     error: string | null;
     conflict: { external: string; revision: string } | null;
@@ -91,6 +101,9 @@
     onDismissError: () => void;
     onReloadExternal: () => void;
     onOverwriteWithLocal: () => void;
+    onNewNote: () => void;
+    onOpenDaily: () => void;
+    onOpenDocs: () => void;
   } = $props();
 </script>
 
@@ -159,6 +172,7 @@
           reading={() => reading}
           persistent={() => persistentLivePreview}
           drawings={() => drawingsEnabled}
+          tasksEnabled={() => tasksEnabled}
           taskAutoSuggestEnabled={() => taskAutoSuggestEnabled}
           drawingWidth={() => drawingWidth}
           onChange={onChange}
@@ -173,6 +187,7 @@
           bind:this={drawingEditor}
           path={currentFile}
           {content}
+          {theme}
           onSave={(value) => onSaveDrawing(currentFile!, value)}
         />
       {/key}
@@ -187,7 +202,14 @@
     {:else}
       <div class="empty-state">
         <div>Telar Notes</div>
-        <div>Open a note from the explorer or press ⌘K</div>
+        <div class="empty-hint">Open a note from the explorer or press {modKey}K</div>
+        <div class="empty-actions">
+          <button type="button" class="header-btn" onclick={onNewNote}>New note</button>
+          {#if periodicEnabled}
+            <button type="button" class="header-btn" onclick={onOpenDaily}>Today's note</button>
+          {/if}
+          <button type="button" class="header-btn" onclick={onOpenDocs}>Open docs</button>
+        </div>
       </div>
     {/if}
   </div>

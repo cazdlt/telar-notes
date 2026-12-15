@@ -109,6 +109,8 @@
   let recentSequence = 0;
   let pathCopied = $state(false);
   let pathCopiedTimer: ReturnType<typeof setTimeout> | undefined;
+  let linkCopied = $state(false);
+  let linkCopiedTimer: ReturnType<typeof setTimeout> | undefined;
 
   const fileSet = $derived(flattenFiles(appState.tree));
   const folderNotesEnabled = $derived(settings?.vault_settings.plugins['folder-notes']?.enabled ?? true);
@@ -126,7 +128,8 @@
   const canGoForward = $derived(historyCanGoForward(history));
   const markdown = (path: string | null) => !!path && /\.(md|markdown)$/i.test(path);
   const drawingsEnabled = $derived(settings?.vault_settings.plugins.excalidraw.enabled ?? true);
-  const taskAutoSuggestEnabled = $derived((settings?.vault_settings.plugins.tasks.enabled ?? true) && (settings?.vault_settings.plugins.tasks.auto_suggest ?? true));
+  const tasksEnabled = $derived(settings?.vault_settings.plugins.tasks.enabled ?? true);
+  const taskAutoSuggestEnabled = $derived(tasksEnabled && (settings?.vault_settings.plugins.tasks.auto_suggest ?? true));
   // With the plugin off, `.excalidraw.md` opens as Markdown and `.excalidraw` as raw text, as in Obsidian.
   const drawing = (path: string | null) => drawingsEnabled && !!path && /\.excalidraw(?:\.md)?$/i.test(path);
   const media = (path: string | null) => !!path && /\.(png|jpe?g|gif|webp|svg)$/i.test(path);
@@ -423,6 +426,10 @@
       excalidrawRenderer.invalidate(path);
       await Promise.all([refreshTree(), refreshLinks(), refreshRecent()]);
     } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 409) {
+        const latest = await api.note(appState.currentFile ?? path).catch(() => null);
+        if (latest) conflict = { external: latest.content, revision: latest.revision };
+      }
       saveError(friendlyError(cause, 'Could not save drawing.'));
       throw cause;
     }
@@ -659,6 +666,9 @@
         line,
       });
       await navigator.clipboard.writeText(url);
+      linkCopied = true;
+      clearTimeout(linkCopiedTimer);
+      linkCopiedTimer = setTimeout(() => linkCopied = false, 1500);
     } catch (cause) { error = friendlyError(cause, 'Could not copy the link.'); }
   }
 
@@ -902,11 +912,23 @@
       applyVaults(await api.vaults());
       if (appState.activeVault) recentOpened = loadRecent(appState.activeVault);
       const loadedSettings = await api.settings();
-      if (!localStorage.getItem('telar-settings-migrated')) {
-        const migrated = await api.saveSettings({ theme, aesthetic, font_size: fontSize, ui_font_size: 14, persistent_live_preview: persistentLivePreview }, loadedSettings.vault_settings);
+      const hasLegacyPrefs = ['telar-theme', 'telar-aesthetic', 'telar-persistent-live-preview'].some((k) => localStorage.getItem(k) !== null);
+      if (!localStorage.getItem('telar-settings-migrated') && hasLegacyPrefs) {
+        const migrated = await api.saveSettings(
+          {
+            ...loadedSettings.preferences,
+            ...(localStorage.getItem('telar-theme') ? { theme } : {}),
+            ...(localStorage.getItem('telar-aesthetic') ? { aesthetic } : {}),
+            ...(localStorage.getItem('telar-persistent-live-preview') !== null ? { persistent_live_preview: persistentLivePreview } : {}),
+          },
+          loadedSettings.vault_settings,
+        );
         localStorage.setItem('telar-settings-migrated', 'true');
         applySettings(migrated);
-      } else applySettings(loadedSettings);
+      } else {
+        localStorage.setItem('telar-settings-migrated', 'true');
+        applySettings(loadedSettings);
+      }
       await Promise.all([refreshTree(), refreshLinks()]);
       const initial = parseDeepLink(location.search, location.hash);
       if (initial) {
@@ -968,6 +990,7 @@
       {leftPanel}
       {recentEnabled}
       {recentVisible}
+      periodicEnabled={calendarEnabled}
       graphOpen={graph !== null}
       {recentTab}
       {recentOpenedVisible}
@@ -1014,9 +1037,12 @@
       {fontSize}
       {fileSet}
       {reading}
+      {theme}
       {persistentLivePreview}
       {drawingsEnabled}
+      {tasksEnabled}
       {taskAutoSuggestEnabled}
+      periodicEnabled={calendarEnabled}
       drawingWidth={settings?.vault_settings.plugins.excalidraw.embed_width ?? 400}
       {error}
       {conflict}
@@ -1036,13 +1062,32 @@
       onDismissError={() => error = null}
       onReloadExternal={reloadExternal}
       onOverwriteWithLocal={() => void overwriteWithLocal()}
+      onNewNote={() => void newFile()}
+      onOpenDaily={() => void openDaily()}
+      onOpenDocs={() => void openDocs()}
     />
 
     {#if appState.rightOpen}<div id="right-resize-handle" role="separator" aria-orientation="vertical" onpointerdown={(event) => beginResize(event, 'right')}></div>{/if}
     <RightPanel open={appState.rightOpen} tab={panelTab} path={appState.currentFile} {content} {links} {graphColors} snippets={backlinkSnippets} periodic={calendarEnabled ? periodicSettings ?? null : null} files={fileSet} onOpenDate={(date) => void openDaily(date)} onOpenChange={(open) => appState.rightOpen = open} onTab={(tab) => panelTab = tab} onOpenFile={(path) => void openFile(path)} onOpenOutline={(heading) => editor?.revealAnchor(heading)} />
   </main>
 
-  <footer id="statusbar"><span>{appState.activeVault || 'Telar Notes'}{appState.currentFile ? ` / ${appState.currentFile}` : ''}</span><span>{metadata.words} words · {media(appState.currentFile) ? 'Media' : drawing(appState.currentFile) ? 'Drawing source' : 'Live Preview'}</span></footer>
+  <footer id="statusbar">
+    <span>{appState.activeVault || 'Telar Notes'}{appState.currentFile ? ` / ${appState.currentFile}` : ''}</span>
+    <span>
+      {#if linkCopied}Link copied · {/if}
+      {#if !appState.currentFile}
+        No file open
+      {:else if media(appState.currentFile)}
+        Media
+      {:else if drawing(appState.currentFile)}
+        Excalidraw
+      {:else if !markdown(appState.currentFile)}
+        Plain text
+      {:else}
+        {metadata.words} words · {reading ? 'Reading' : 'Live Preview'}
+      {/if}
+    </span>
+  </footer>
 
   <FileContextMenu
     {context}

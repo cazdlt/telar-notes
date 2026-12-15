@@ -1,6 +1,7 @@
 <script lang="ts">
   import FileTree from './FileTree.svelte';
   import RecentFiles from './RecentFiles.svelte';
+  import { modKey } from '../lib/platform';
   import type { RecentEntry, RecentTab } from '../lib/recent';
   import type { FileNode, RecentFile } from '../lib/types';
 
@@ -9,6 +10,7 @@
     leftPanel,
     recentEnabled,
     recentVisible,
+    periodicEnabled,
     graphOpen,
     recentTab,
     recentOpenedVisible,
@@ -36,6 +38,7 @@
     leftPanel: 'explorer' | 'recent';
     recentEnabled: boolean;
     recentVisible: boolean;
+    periodicEnabled: boolean;
     graphOpen: boolean;
     recentTab: RecentTab;
     recentOpenedVisible: RecentEntry[];
@@ -91,16 +94,18 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
       </button>
     {/if}
-    <button class="sidebar-action" type="button" onclick={onOpenSearch} title="Search (⌘K)" aria-label="Search">
+    <button class="sidebar-action" type="button" onclick={onOpenSearch} title={`Search (${modKey}K)`} aria-label="Search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.4-3.4"/></svg>
     </button>
-    <button id="today-note-btn" class="sidebar-action" type="button" onclick={onOpenDaily} title="Today's note" aria-label="Today's note">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
-    </button>
-    <button class="sidebar-action" class:active={graphOpen} type="button" onclick={onToggleGraph} title="Graph view (⌘G)" aria-label="Graph view">
+    {#if periodicEnabled}
+      <button id="today-note-btn" class="sidebar-action" type="button" onclick={onOpenDaily} title="Today's note" aria-label="Today's note">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+      </button>
+    {/if}
+    <button class="sidebar-action" class:active={graphOpen} type="button" onclick={onToggleGraph} title={`Graph view (${modKey}G)`} aria-label="Graph view">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.3 8.2 10.8 16M15.9 7.6 13.2 15.9M8.5 6.8l7-.6"/></svg>
     </button>
-    <button class="sidebar-action" type="button" onclick={onNewFile} title="New note (⌘N)" aria-label="New note">
+    <button class="sidebar-action" type="button" onclick={onNewFile} title={`New note (${modKey}N)`} aria-label="New note">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9z"/><path d="M13 3v6h6M12 12v5M9.5 14.5h5"/></svg>
     </button>
   </div>

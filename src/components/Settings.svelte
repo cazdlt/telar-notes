@@ -185,8 +185,10 @@
           {/each}
         </ul>
         <form class="settings-vault-add" onsubmit={(event) => { event.preventDefault(); void addManualVault(); }}>
-          <button type="button" class="header-btn" disabled={vaultBusy} onclick={pickVault}>Choose folder…</button>
-          <input aria-label="Vault folder path" placeholder="or /absolute/path/to/folder" bind:value={manualPath} />
+          {#if vaults.can_pick_folder !== false}
+            <button type="button" class="header-btn" disabled={vaultBusy} onclick={pickVault}>Choose folder…</button>
+          {/if}
+          <input aria-label="Vault folder path" placeholder={vaults.can_pick_folder === false ? '/absolute/path/to/folder' : 'or /absolute/path/to/folder'} bind:value={manualPath} />
           <button class="header-btn" disabled={vaultBusy || !manualPath.trim()}>Add path</button>
         </form>
         {#if vaultError}<p class="settings-error" role="alert">{vaultError}</p>{/if}
@@ -202,7 +204,6 @@
         <fieldset class="settings-plugin-body" disabled={!plugin.enabled}>
           {#if pane === 'tasks'}
             {@const tasks = draft.vault_settings.plugins.tasks}
-            <label class="settings-row"><span class="settings-label">Next status</span><select bind:value={tasks.next_status_symbol}><option value="x">Done</option><option value="/">In progress</option><option value="-">Cancelled</option></select></label>
             {@render toggle('Set done date', 'Append ✅ with today’s date when a task is done.', tasks.set_done_date, (value) => tasks.set_done_date = value)}
             {@render toggle('Set cancelled date', 'Append ❌ with today’s date when a task is cancelled.', tasks.set_cancelled_date, (value) => tasks.set_cancelled_date = value)}
             {@render toggle('Set created date', '', tasks.set_created_date, (value) => tasks.set_created_date = value)}

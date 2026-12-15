@@ -17,7 +17,8 @@
   content: ''; display: block; width: 44px; height: 2px; margin: 16px auto 4px;
   background: var(--accent); border-radius: 2px; opacity: .85;
 }
-.empty-state > div:last-child:not(:first-child) { font-size: calc(13px * var(--ui-scale, 1)); color: var(--text-dim); }
+.empty-hint { font-size: calc(13px * var(--ui-scale, 1)); color: var(--text-dim); }
+.empty-actions { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
 
 .raw-file { height: 100%; overflow: auto; padding: 24px 32px; }
 .raw-file img { display: block; max-width: min(100%, 900px); max-height: 100%; margin: auto; }

@@ -41,6 +41,7 @@
     reading,
     persistent,
     drawings,
+    tasksEnabled = () => true,
     taskAutoSuggestEnabled = () => true,
     drawingWidth,
     onChange,
@@ -54,6 +55,7 @@
     reading: () => boolean;
     persistent: () => boolean;
     drawings: () => boolean;
+    tasksEnabled?: () => boolean;
     taskAutoSuggestEnabled?: () => boolean;
     drawingWidth: () => number;
     onChange: (value: string) => void;
@@ -94,6 +96,7 @@
             reading,
             persistent,
             drawings,
+            tasks: tasksEnabled,
             drawingWidth,
             openFile: onOpenFile,
             openDrawing: onOpenDrawing,
@@ -101,7 +104,7 @@
           }),
           autocompletion({
             override: [
-              taskReferenceCompletionSource(files),
+              (ctx) => (tasksEnabled() ? taskReferenceCompletionSource(files)(ctx) : null),
               taskAutoSuggest({ enabled: taskAutoSuggestEnabled, loadTasksWithId: loadOpenTasksWithId }),
               tagAutoSuggest(),
               codeLanguageCompletionSource(),

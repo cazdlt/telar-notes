@@ -155,7 +155,7 @@ export function buildDecorations(
     const start = match.index ?? 0;
     if (inCode(start)) continue;
     const blockId = blockRefId(match[2]);
-    if (blockId) {
+    if (blockId && (options.tasks?.() ?? true)) {
       const end = start + match[0].length;
       if (inSkipped(start) || revealed(start, end)) continue;
       add(Decoration.replace({ widget: new TaskRefWidget(match[1].trim(), blockId, options) }).range(start, end));
@@ -276,7 +276,7 @@ export function buildDecorations(
         const code = fencedCodeText(treeNode, doc);
         const from = doc.lineAt(node.from).from;
         const to = doc.lineAt(node.to).to;
-        if (language === 'tasks' && !overlaps(from, to) && !rangeActive(state, from, to, active) && !blockRevealed(from)) {
+        if (language === 'tasks' && (options.tasks?.() ?? true) && !overlaps(from, to) && !rangeActive(state, from, to, active) && !blockRevealed(from)) {
           add(Decoration.replace({ widget: new TasksBlockWidget(code, options), block: true }).range(from, to));
           skipped.push({ from, to });
           return false;
