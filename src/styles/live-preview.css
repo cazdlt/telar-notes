@@ -146,8 +146,8 @@
 .cm-task-ref-source:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .cm-task-ref-badge { margin-left: 5px; padding: 0 5px; border-radius: 4px; color: var(--text-sec); background: var(--bg-elev); font: 500 .78em/1.5 var(--font-ui); vertical-align: 1px; }
 .cm-task-ref-missing { color: var(--cal-dang); font-size: .9em; }
-.cm-alt-edit .cm-content :is(.cm-wikilink, .cm-task-ref, .cm-table, .cm-tasks-query, .cm-embed, .cm-mermaid) { outline: 1px dashed var(--accent); outline-offset: 2px; }
-.cm-alt-edit .cm-content :is(.cm-wikilink, .cm-task-ref, .cm-table, .cm-tasks-query, .cm-embed, .cm-mermaid), .cm-alt-edit .cm-content :is(.cm-wikilink, .cm-task-ref, .cm-table, .cm-tasks-query, .cm-embed, .cm-mermaid) * { cursor: text; }
+.cm-alt-edit .cm-content :is(.cm-wikilink, .cm-task-ref, .cm-table, .cm-tasks-query, .cm-embed, .cm-mermaid, .cm-math-block, .cm-math-inline) { outline: 1px dashed var(--accent); outline-offset: 2px; }
+.cm-alt-edit .cm-content :is(.cm-wikilink, .cm-task-ref, .cm-table, .cm-tasks-query, .cm-embed, .cm-mermaid, .cm-math-block, .cm-math-inline), .cm-alt-edit .cm-content :is(.cm-wikilink, .cm-task-ref, .cm-table, .cm-tasks-query, .cm-embed, .cm-mermaid, .cm-math-block, .cm-math-inline) * { cursor: text; }
 .cm-alt-edit .cm-content :is(.cm-task-ref, .cm-table, .cm-tasks-query) .cm-wikilink { outline: none; }
 #app .cm-tooltip.cm-tooltip-autocomplete { overflow: hidden; border: 1px solid var(--border); border-radius: 6px; color: var(--text-pri); background: var(--bg-elev); box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
 #app .cm-tooltip-autocomplete > ul { max-width: min(640px, 80vw); max-height: 300px; font: 13px/1.4 var(--font-ui); }
@@ -168,6 +168,8 @@
 .cm-tasks-warning { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--cal-dang); color: var(--text-sec); font-size: .85em; }
 .cm-tasks-warning strong { color: var(--cal-dang); }
 .cm-tasks-warning ul { margin: 4px 0 0; padding-left: 18px; }
+.cm-math-block, .telar-math-block { display: block; margin: 0.5em 0; overflow-x: auto; text-align: center; }
+.cm-math-inline { display: inline-block; vertical-align: baseline; }
 .cm-tasks-warning li { font-family: var(--font-mono); overflow-wrap: anywhere; }
 .cm-tasks-query { margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-elev); }
 .cm-tasks-query h4 { margin: 10px 0 4px; color: var(--text-sec); font-size: .85em; }

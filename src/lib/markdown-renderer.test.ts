@@ -50,6 +50,20 @@ describe('renderMarkdown', () => {
       { USE_PROFILES: { html: true }, ADD_ATTR: ['target', 'rel', 'data-target'] },
     );
   });
+
+  it('renders inline and display KaTeX math while keeping DOMPurify active', () => {
+    const output = renderMarkdown('Inline $a^2 + b^2 = c^2$ and:\n\n$$\n\\frac{1}{2}\n$$');
+
+    expect(output).toContain('class="katex"');
+    expect(output).toContain('class="telar-math-block"');
+    expect(output).toContain('class="katex-display"');
+    expect(sanitizeMock).toHaveBeenCalled();
+  });
+
+  it('does not treat currency values as inline math', () => {
+    const output = renderMarkdown('Costs $100 and $200.');
+    expect(output).toBe('<p>Costs $100 and $200.</p>\n');
+  });
 });
 
 describe('renderInlineMarkdown', () => {

@@ -93,7 +93,7 @@ export function createLivePreview(options: LivePreviewOptions): Extension {
 
 // Rendered elements that Alt/Option-click turns back into their markdown source instead of
 // following or toggling them.
-const SOURCE_EDITABLE = '.cm-wikilink, .cm-task-ref, .cm-table-wrap, .cm-tasks-query, .cm-embed, .cm-mermaid';
+const SOURCE_EDITABLE = '.cm-wikilink, .cm-task-ref, .cm-table-wrap, .cm-tasks-query, .cm-embed, .cm-mermaid, .cm-math-block, .cm-math-inline';
 
 /** Alt-click reveals a rendered element's source; holding Alt outlines what can be revealed. */
 function altClickEditing(field: StateField<LivePreviewState>, options: LivePreviewOptions): Extension {

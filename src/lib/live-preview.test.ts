@@ -205,4 +205,30 @@ describe('buildDecorations', () => {
     expect(lines.get(6)).not.toEqual(expect.arrayContaining(['cm-li cm-li-hang']));
     expect(hidden).toContain('  ');
   });
+
+  it('replaces inline and display math with widgets unless the caret is inside', () => {
+    const doc = ['Text $x^2$ and `$y$`', '', '$$', 'a + b', '$$', ''].join('\n');
+    const options = { reading: () => false, persistent: () => false } as unknown as LivePreviewOptions;
+
+    // Caret at end of doc: both inline and block math are decorated
+    const outsideState = EditorState.create({ doc, selection: { anchor: doc.length }, extensions: [markdown({ extensions: ObsidianGFM })] });
+    const decorated: Array<{ from: number; to: number; block: boolean }> = [];
+    buildDecorations(outsideState, options, [], StateEffect.define()).decorations.between(0, doc.length, (from, to, value) => {
+      if (value.spec.widget?.constructor.name === 'MathWidget') {
+        decorated.push({ from, to, block: Boolean(value.spec.block) });
+      }
+    });
+    expect(decorated).toHaveLength(2);
+    expect(decorated[0]).toMatchObject({ from: 5, to: 10, block: false });
+    expect(decorated[1].block).toBe(true);
+
+    // Caret inside inline math: inline math reveals its source, block math stays rendered
+    const insideInlineState = EditorState.create({ doc, selection: { anchor: 7 }, extensions: [markdown({ extensions: ObsidianGFM })] });
+    const inlineDecorated: number[] = [];
+    buildDecorations(insideInlineState, options, [], StateEffect.define()).decorations.between(0, doc.length, (from, _to, value) => {
+      if (value.spec.widget?.constructor.name === 'MathWidget') inlineDecorated.push(from);
+    });
+    expect(inlineDecorated).toHaveLength(1);
+    expect(inlineDecorated[0]).toBeGreaterThan(10);
+  });
 });

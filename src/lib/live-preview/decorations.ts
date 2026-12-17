@@ -10,6 +10,7 @@ import { Decoration, type DecorationSet } from '@codemirror/view';
 import type { SyntaxNode } from '@lezer/common';
 import { continuationOwner, itemTextColumn } from '../list-edit';
 import { blockRefId } from '../task-refs';
+import { scanMathRanges } from '../math';
 import { startsWithTaskMarker } from '../tasks';
 import { fencedCodeText, foldSections, frontmatterRange, listDepth } from './folding';
 import { wikiParts } from './links';
@@ -24,6 +25,7 @@ import {
   WikiLinkWidget,
 } from './widgets/inline';
 import { CopyButtonWidget, EmbedWidget, LanguageSelectWidget, MermaidWidget } from './widgets/media';
+import { MathWidget } from './widgets/math';
 import { TableWidget } from './widgets/table';
 import { TaskRefWidget, TasksBlockWidget } from './widgets/tasks';
 
@@ -331,6 +333,31 @@ export function buildDecorations(
       return undefined;
     },
   });
+
+  const mathMatches = scanMathRanges(text, (from, to) =>
+    overlaps(from, to)
+    || (frontmatter !== null && from < frontmatter.to && to > frontmatter.from)
+    || inCode(from)
+    || inCode(Math.max(from, to - 1)),
+  );
+  for (const match of mathMatches) {
+    if (match.display) {
+      const startLine = doc.lineAt(match.from);
+      const endLine = doc.lineAt(match.to);
+      const standaloneBlock = startLine.text.slice(0, match.from - startLine.from).trim() === ''
+        && endLine.text.slice(match.to - endLine.from).trim() === '';
+      const from = standaloneBlock ? startLine.from : match.from;
+      const to = standaloneBlock ? endLine.to : match.to;
+      if (overlaps(from, to) || blockRevealed(from)) continue;
+      if (standaloneBlock ? rangeActive(state, from, to, active) : revealed(from, to)) continue;
+      add(Decoration.replace({ widget: new MathWidget(match.tex, true), block: standaloneBlock }).range(from, to));
+      skipped.push({ from, to });
+    } else {
+      if (overlaps(match.from, match.to) || revealed(match.from, match.to) || blockRevealed(match.from)) continue;
+      add(Decoration.replace({ widget: new MathWidget(match.tex, false) }).range(match.from, match.to));
+      skipped.push({ from: match.from, to: match.to });
+    }
+  }
 
   const tagPattern = /(^|\s)(#[\w/-]+)/g;
   for (const match of text.matchAll(tagPattern)) {
