@@ -96,8 +96,9 @@ Environment variables:
 For repeatable server deployments, copy `.env.example` to `.env`, set `VAULT_PATH` (and any other variables), then run:
 
 ```bash
-./scripts/deploy.sh   # initial start / rebuild using .env
-./scripts/upgrade.sh  # git pull --ff-only + deploy.sh
+./scripts/deploy.sh            # initial start / rebuild using .env
+./scripts/upgrade.sh --check   # preview pending commits and config changes
+./scripts/upgrade.sh           # confirm, git pull --ff-only, and deploy.sh
 ```
 
 ## Configuration
@@ -189,9 +190,9 @@ npm run test
 
 ## Future ideas
 
-- **Near-term:** LaTeX/KaTeX math rendering, split panes, explorer filtering & keyboard navigation, weekly/monthly periodic notes
-- **Core & workflow:** Filesystem watcher & incremental indexing (replacing polling), built-in Git integration (status, diffs, commits)
-- **Later:** Optional Vim mode, CSV-backed databases, Kanban task boards, extensible plugin API
+- **Near-term:** LaTeX/KaTeX math rendering, optional Vim mode, multi-tab & split panes, weekly/monthly periodic notes, explorer filtering & keyboard navigation
+- **Core & workflow:** Built-in Git integration (status, diffs, commits), filesystem watcher & incremental indexing (replacing polling — mainly for large vaults or frequent external/agent edits)
+- **Later:** CSV-backed databases, Kanban task boards, extensible plugin API
 
 ## License
 
