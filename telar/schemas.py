@@ -90,6 +90,21 @@ class VaultNameRequest(BaseModel):
     vault: str = Field(min_length=1)
 
 
+class TokenCreateRequest(BaseModel):
+    """Request body for ``POST /api/tokens``."""
+
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def _validate_name(cls, value: str) -> str:
+        """Require a non-empty token label."""
+        stripped = value.strip()
+        if not stripped:
+            raise ValueError("token name required")
+        return stripped[:64]
+
+
 class VaultAddRequest(BaseModel):
     """Request body for ``POST /api/vaults/add``."""
 

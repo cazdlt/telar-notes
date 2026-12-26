@@ -125,13 +125,16 @@ The `--vault` argument acts as a fallback when no vault is configured.
 
 ## MCP server
 
-Telar Notes exposes a built-in stateless **Streamable HTTP MCP server** at `/mcp` on the same port as the web UI — no client-side installation or repo clone required. Add it to your MCP client config:
+Telar Notes exposes a built-in stateless **Streamable HTTP MCP server** at `/mcp` on the same port as the web UI — no client-side installation or repo clone required. Both external HTTP API and MCP access are **off by default**: enable them in **Settings → Access** and create a bearer token. Add it to your MCP client config:
 
 ```json
 {
   "mcpServers": {
     "telar": {
-      "url": "http://127.0.0.1:7731/mcp"
+      "url": "http://127.0.0.1:7731/mcp",
+      "headers": {
+        "Authorization": "Bearer tlr_your_token"
+      }
     }
   }
 }

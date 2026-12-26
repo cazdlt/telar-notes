@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from telar import config as telar_config
 from telar.app import create_app
 from telar.config import TelarConfig
+from telar.tokens import create_token
 
 MCP_HEADERS = {
     "Accept": "application/json, text/event-stream",
@@ -43,20 +44,22 @@ class McpHarness:
         self._cm = TestClient(self.app, base_url="http://127.0.0.1:7731")
         self.client = self._cm.__enter__()
         self._req_id = 0
+        self.token = ""
         self.reset()
 
     def reset(self) -> None:
         """Restore reference vault contents before a test."""
-        self.config.save(
-            {
-                "vaults": [
-                    {"name": "work", "path": str(self.work)},
-                    {"name": "personal", "path": str(self.personal)},
-                ],
-                "default_vault": "work",
-                "preferences": {"mcp_enabled": True},
-            }
-        )
+        cfg: dict[str, Any] = {
+            "vaults": [
+                {"name": "work", "path": str(self.work)},
+                {"name": "personal", "path": str(self.personal)},
+            ],
+            "default_vault": "work",
+            "preferences": {"mcp_enabled": True},
+        }
+        self.token, _ = create_token(cfg, "test-mcp")
+        self.config.save(cfg)
+        self.client.headers["Authorization"] = f"Bearer {self.token}"
         for vault in (self.work, self.personal):
             for child in vault.iterdir():
                 if child.is_dir():

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { api } from '../lib/api';
-  import type { AppSettings, VaultsInfo } from '../lib/types';
+  import type { ApiTokenEntry, AppSettings, VaultsInfo } from '../lib/types';
   import { dailyNotePath } from '../lib/periodic';
 
   let { settings, vaults, onClose, onSaved, onVaultsChanged, onSwitchVault, onOpenDocs }: { settings: AppSettings; vaults: VaultsInfo; onClose: () => void; onSaved: (settings: AppSettings) => void; onVaultsChanged: (vaults: VaultsInfo) => void; onSwitchVault: (name: string) => void; onOpenDocs: () => void } = $props();
@@ -108,6 +108,63 @@
       notice = `Imported settings from ${vaults.active}/.obsidian. They are saved automatically.`;
     } catch (cause) { notice = null; error = cause instanceof Error ? cause.message : 'Could not import Obsidian settings.'; }
   }
+
+  let tokens = $state<ApiTokenEntry[]>([]);
+  let tokensLoaded = $state(false);
+  let tokenName = $state('');
+  let tokenBusy = $state(false);
+  let tokenError = $state<string | null>(null);
+  let revealedToken = $state<{ name: string; value: string; rotated: boolean } | null>(null);
+  let copiedToken = $state(false);
+
+  $effect(() => {
+    if (pane === 'access' && !tokensLoaded) {
+      tokensLoaded = true;
+      void api.tokens().then((res) => { tokens = res.tokens; tokenError = null; }).catch((cause) => {
+        tokenError = cause instanceof Error ? cause.message : 'Could not load tokens.';
+      });
+    }
+  });
+  async function createToken(): Promise<void> {
+    const name = tokenName.trim();
+    if (!name) return;
+    tokenBusy = true; tokenError = null; copiedToken = false;
+    try {
+      const created = await api.createToken(name);
+      tokens = [...tokens, created.entry];
+      revealedToken = { name: created.entry.name, value: created.token, rotated: false };
+      tokenName = '';
+    } catch (cause) { tokenError = cause instanceof Error ? cause.message : 'Could not create token.'; }
+    finally { tokenBusy = false; }
+  }
+  async function rotateToken(id: string): Promise<void> {
+    tokenBusy = true; tokenError = null; copiedToken = false;
+    try {
+      const rotated = await api.rotateToken(id);
+      tokens = tokens.map((entry) => entry.id === id ? rotated.entry : entry);
+      revealedToken = { name: rotated.entry.name, value: rotated.token, rotated: true };
+    } catch (cause) { tokenError = cause instanceof Error ? cause.message : 'Could not rotate token.'; }
+    finally { tokenBusy = false; }
+  }
+  async function revokeToken(id: string): Promise<void> {
+    tokenBusy = true; tokenError = null;
+    try {
+      await api.revokeToken(id);
+      tokens = tokens.filter((entry) => entry.id !== id);
+    } catch (cause) { tokenError = cause instanceof Error ? cause.message : 'Could not revoke token.'; }
+    finally { tokenBusy = false; }
+  }
+  async function copyRevealedToken(): Promise<void> {
+    if (!revealedToken) return;
+    try {
+      await navigator.clipboard.writeText(revealedToken.value);
+      copiedToken = true;
+    } catch { copiedToken = false; }
+  }
+  function formatTokenDate(iso: string | null): string {
+    if (!iso) return 'never';
+    return new Date(iso).toLocaleString();
+  }
 </script>
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && void close()} />
@@ -174,8 +231,41 @@
       {:else if pane === 'access'}
         <h3>Access</h3>
         <p class="settings-hint">External access is off by default. The web editor continues to work when HTTP API access is off. Changes take effect immediately.</p>
-        {@render toggle('HTTP API access', 'Allow external scripts and CLI tools to call /api/* endpoints.', draft.preferences.api_enabled, (value) => draft.preferences.api_enabled = value)}
-        {@render toggle('MCP server access', 'Allow AI clients to connect to the /mcp endpoint.', draft.preferences.mcp_enabled, (value) => draft.preferences.mcp_enabled = value)}
+        {@render toggle('HTTP API access', 'Allow external scripts and CLI tools to call /api/* with a bearer token.', draft.preferences.api_enabled, (value) => draft.preferences.api_enabled = value)}
+        {@render toggle('MCP server access', 'Allow AI clients to connect to /mcp with a bearer token.', draft.preferences.mcp_enabled, (value) => draft.preferences.mcp_enabled = value)}
+        <h3 class="settings-tokens-head">Bearer tokens</h3>
+        <p class="settings-hint">Send <code>Authorization: Bearer &lt;token&gt;</code> on external <code>/api/*</code> and <code>/mcp</code> requests. Tokens are shown once when created or rotated.</p>
+        {#if revealedToken}
+          <div class="settings-token-reveal" role="status">
+            <span>{revealedToken.rotated ? 'Rotated' : 'Created'} token <strong>{revealedToken.name}</strong>. Copy it now — it won’t be shown again.</span>
+            <div class="settings-token-reveal-row">
+              <code>{revealedToken.value}</code>
+              <button type="button" class="header-btn" onclick={() => void copyRevealedToken()}>{copiedToken ? 'Copied' : 'Copy'}</button>
+              <button type="button" class="header-btn" onclick={() => revealedToken = null}>Dismiss</button>
+            </div>
+          </div>
+        {/if}
+        <form class="settings-vault-add" onsubmit={(event) => { event.preventDefault(); void createToken(); }}>
+          <input aria-label="Token name" placeholder="Token name (e.g. Claude Code)" maxlength="64" bind:value={tokenName} />
+          <button class="header-btn" disabled={tokenBusy || !tokenName.trim()}>Create token</button>
+        </form>
+        {#if tokenError}<p class="settings-error" role="alert">{tokenError}</p>{/if}
+        {#if tokens.length > 0}
+          <ul class="settings-tokens-list">
+            {#each tokens as token (token.id)}
+              <li>
+                <div class="settings-vault-meta">
+                  <strong>{token.name}</strong>
+                  <span><code>{token.prefix}…</code> · Created {formatTokenDate(token.created_at)}{#if token.rotated_at} · Rotated {formatTokenDate(token.rotated_at)}{/if} · Last used {formatTokenDate(token.last_used_at)}</span>
+                </div>
+                <button type="button" class="header-btn" disabled={tokenBusy} onclick={() => void rotateToken(token.id)}>Rotate</button>
+                <button type="button" class="header-btn" disabled={tokenBusy} onclick={() => void revokeToken(token.id)}>Revoke</button>
+              </li>
+            {/each}
+          </ul>
+        {:else if tokensLoaded}
+          <p class="settings-hint">No tokens yet.</p>
+        {/if}
       {:else if pane === 'vaults'}
         <h3>Vaults</h3>
         <p class="settings-hint">Changes here apply immediately. Removing a vault only drops it from this list; its files stay where they are.</p>

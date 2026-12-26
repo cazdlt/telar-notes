@@ -14,6 +14,7 @@ Interact with any Telar Notes vault over HTTP using `scripts/telar_cli.py` (Pyth
 Set connection environment variables or pass global flags before the subcommand:
 
 - `TELAR_URL` (or `--url URL`): Base URL of the Telar server. Defaults to `http://127.0.0.1:7731`.
+- `TELAR_TOKEN` (or `--token TOKEN`): Bearer token created in **Settings → Access** (sent as `Authorization: Bearer <token>`). Required for external HTTP API calls once **HTTP API access** is enabled.
 - `TELAR_VAULT` (or `--vault NAME`): Optional vault name sent as `X-Vault` header.
 - `--json`: Print raw JSON responses instead of formatted text.
 

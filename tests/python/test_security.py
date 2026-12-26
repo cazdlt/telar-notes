@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from telar import config as telar_config
 from telar.app import create_app
+from telar.tokens import create_token
 
 
 def test_recent_files_rejects_invalid_sort_and_foreign_origin(api):
@@ -273,14 +274,20 @@ def _client_with_allowed_hosts(
     vault = tmp_path / "vault"
     vault.mkdir(exist_ok=True)
     config = telar_config.TelarConfig(tmp_path / "config.json")
-    config.save({"preferences": {"api_enabled": True}})
+    cfg: dict = {"preferences": {"api_enabled": True}}
+    token, _ = create_token(cfg, "allowed-hosts")
+    config.save(cfg)
     app = create_app(
         str(vault),
         config,
         str(tmp_path / ".session"),
         allowed_hosts=allowed_hosts,
     )
-    return TestClient(app, base_url="http://127.0.0.1:7731")
+    return TestClient(
+        app,
+        base_url="http://127.0.0.1:7731",
+        headers={"Authorization": f"Bearer {token}"},
+    )
 
 
 def _assert_allowed_hosts_boundary(client: TestClient) -> None:
@@ -352,13 +359,70 @@ def test_api_and_mcp_access_default_off_and_respect_ui_cookie(tmp_path, monkeypa
             == 403
         )
 
-        # Enabling API access allows cookie-less requests immediately.
-        config.save({"preferences": {"api_enabled": True, "mcp_enabled": False}})
+        # Enabling API access still requires a valid bearer token without a UI cookie.
+        config.save({"preferences": {"api_enabled": True, "mcp_enabled": True}})
         client.cookies.clear()
-        assert client.get("/api/files").status_code == 200
-        assert (
-            client.post(
-                "/mcp", json={"jsonrpc": "2.0", "id": 3, "method": "ping"}
-            ).status_code
-            == 403
+        unauth_api = client.get("/api/files")
+        assert unauth_api.status_code == 401
+        assert unauth_api.headers.get("www-authenticate") == "Bearer"
+        unauth_mcp = client.post(
+            "/mcp", json={"jsonrpc": "2.0", "id": 3, "method": "ping"}
         )
+        assert unauth_mcp.status_code == 401
+        assert unauth_mcp.headers.get("www-authenticate") == "Bearer"
+
+
+def test_bearer_token_lifecycle_create_rotate_revoke(tmp_path, monkeypatch):
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<div id='telar-root'></div>")
+    monkeypatch.setattr(telar_config, "DIST_DIR", dist)
+    config = telar_config.TelarConfig(tmp_path / "config.json")
+    config.save({"preferences": {"api_enabled": True, "mcp_enabled": True}})
+    app = create_app(str(vault), config, str(tmp_path / ".session"))
+
+    with TestClient(app, base_url="http://127.0.0.1:7731") as ui:
+        assert ui.get("/").status_code == 200
+        created = ui.post("/api/tokens", json={"name": "Claude Code"})
+        assert created.status_code == 201
+        body = created.json()
+        token_1 = body["token"]
+        entry = body["entry"]
+        assert token_1.startswith("tlr_")
+        assert "hash" not in entry
+
+        listed = ui.get("/api/tokens")
+        assert listed.status_code == 200
+        assert len(listed.json()["tokens"]) == 1
+        assert "hash" not in listed.json()["tokens"][0]
+
+        ui.cookies.clear()
+        # Old cookie cleared: use bearer token.
+        assert ui.get("/api/files").status_code == 401
+        auth_1 = {"Authorization": f"Bearer {token_1}"}
+        assert ui.get("/api/files", headers=auth_1).status_code == 200
+        assert (
+            ui.get("/api/files", headers={"Authorization": "Bearer wrong"}).status_code
+            == 401
+        )
+        # Re-authenticate UI to rotate.
+        assert ui.get("/").status_code == 200
+        rotated = ui.post(f"/api/tokens/{entry['id']}/rotate")
+        assert rotated.status_code == 200
+        token_2 = rotated.json()["token"]
+        assert token_2 != token_1
+        assert rotated.json()["entry"]["rotated_at"] is not None
+
+        ui.cookies.clear()
+        assert ui.get("/api/files", headers=auth_1).status_code == 401
+        auth_2 = {"Authorization": f"Bearer {token_2}"}
+        assert ui.get("/api/files", headers=auth_2).status_code == 200
+
+        # Revoke immediately invalidates the active token.
+        assert ui.get("/").status_code == 200
+        assert ui.delete(f"/api/tokens/{entry['id']}").status_code == 200
+        assert ui.delete(f"/api/tokens/{entry['id']}").status_code == 404
+        ui.cookies.clear()
+        assert ui.get("/api/files", headers=auth_2).status_code == 401

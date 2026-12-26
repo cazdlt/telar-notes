@@ -181,6 +181,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "settings_version": 1,
     "preferences": dict(DEFAULT_PREFERENCES),
     "vault_settings": {},
+    "api_tokens": [],
 }
 
 

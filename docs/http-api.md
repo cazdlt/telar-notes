@@ -5,7 +5,7 @@ Current HTTP API contract for the Telar Notes frontend, CLI, and external client
 ## Common rules
 
 - The server listens on loopback by default (or `0.0.0.0` in Docker) and accepts `Host` and `Origin` values for `localhost`, `127.0.0.1`, and any hosts configured in `TELAR_ALLOWED_HOSTS`.
-- External HTTP API access is optional and **off by default** (`preferences.api_enabled: false`). Enable it in **Settings → Access** to let external scripts and CLI tools call `/api/*` (`403 { "error": "API access is disabled" }` when off). The web editor itself always works using a same-origin `HttpOnly` session cookie issued when loading `/`.
+- External HTTP API access is optional and **off by default** (`preferences.api_enabled: false`). Enable it in **Settings → Access** and create a bearer token (`Authorization: Bearer tlr_...`) to let external scripts and CLI tools call `/api/*` (`403` when disabled, `401` with `WWW-Authenticate: Bearer` when the token is missing or invalid). The web editor itself always works using a same-origin `HttpOnly` session cookie issued when loading `/`.
 - File paths are relative to the active vault and cannot escape it.
 - An optional `X-Vault: <name>` header scopes that request to a registered vault without changing the session vault. The client sends it from windows opened with `?vault=<name>`; unknown names fall back to the session vault.
 - API responses are JSON except `/api/raw` and static assets.
@@ -60,6 +60,10 @@ A task's Obsidian block ID (` ^id`, last on the line as Tasks requires) is expos
 | `POST /api/rename` | `{ "from", "to" }` | Move or rename without overwrite; `{ "ok": true }` |
 | `POST /api/delete` | `{ "path" }` | Move to `.trash`; `{ "ok": true, "trashed" }` |
 | `POST /api/reveal` | `{ "path" }` | Reveal in macOS Finder; `{ "ok": true }` |
+| `GET /api/tokens` | None | `{ "tokens": [{ "id", "name", "prefix", "created_at", "rotated_at", "last_used_at" }] }` (hashes never returned) |
+| `POST /api/tokens` | `{ "name" }` | Create a bearer token; `201` `{ "token", "entry" }` (plaintext shown once) |
+| `POST /api/tokens/{id}/rotate` | None | Rotate a bearer token (old secret invalidated immediately); `{ "token", "entry" }` |
+| `DELETE /api/tokens/{id}` | None | Revoke and delete a bearer token; `{ "ok": true }` |
 
 ## Plugin settings
 

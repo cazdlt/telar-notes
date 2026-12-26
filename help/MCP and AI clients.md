@@ -1,12 +1,15 @@
 # MCP and AI clients
 
-Telar Notes includes a built-in **Streamable HTTP MCP server** at `/mcp` on the same address and port as the editor. Any MCP-compatible client can connect directly without cloning the repo or installing a local runner.
+Telar Notes includes a built-in **Streamable HTTP MCP server** at `/mcp` on the same address and port as the editor. MCP access is **off by default**; enable it in **Settings → Access** and create a bearer token.
 
 ```json
 {
   "mcpServers": {
     "telar": {
-      "url": "http://127.0.0.1:7731/mcp"
+      "url": "http://127.0.0.1:7731/mcp",
+      "headers": {
+        "Authorization": "Bearer tlr_your_token"
+      }
     }
   }
 }
@@ -27,6 +30,6 @@ If your vault root has a `CLAUDE.md` or `AGENTS.md` file, the server instructs c
 
 ## Security and CLI alternative
 
-`/mcp` shares Telar's `Host` / `Origin` checks (`TELAR_ALLOWED_HOSTS`) and vault path containment. Keep it on localhost or behind a private VPN/reverse proxy (such as Tailscale + Caddy), never on the public internet.
+`/mcp` shares Telar's `Host` / `Origin` checks (`TELAR_ALLOWED_HOSTS`) and vault path containment, and requires **MCP server access** enabled plus a valid `Authorization: Bearer` token created in **Settings → Access**. Keep it on localhost or behind a private VPN/reverse proxy (such as Tailscale + Caddy), never on the public internet.
 
 For shell-driven agents without MCP support, the repository also bundles a zero-dependency CLI skill in `skills/telar-vault/`.

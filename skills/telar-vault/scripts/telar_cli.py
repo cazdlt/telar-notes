@@ -38,12 +38,15 @@ class TelarClient:
         self,
         base_url: str | None = None,
         vault: str | None = None,
+        token: str | None = None,
         opener: Callable[[urllib.request.Request], Any] | None = None,
     ) -> None:
         resolved_url = base_url if base_url is not None else os.environ.get("TELAR_URL")
         self.base_url = (resolved_url or DEFAULT_URL).rstrip("/")
         resolved_vault = vault if vault is not None else os.environ.get("TELAR_VAULT")
         self.vault = resolved_vault or None
+        resolved_token = token if token is not None else os.environ.get("TELAR_TOKEN")
+        self.token = resolved_token or None
         self.opener = opener or urllib.request.urlopen
 
     def request(
@@ -64,6 +67,8 @@ class TelarClient:
         headers: dict[str, str] = {"Accept": "application/json"}
         if self.vault:
             headers["X-Vault"] = self.vault
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
 
         data: bytes | None = None
         if body is not None:
@@ -233,6 +238,11 @@ def _build_parser() -> argparse.ArgumentParser:
         "--vault",
         default=None,
         help="Target vault name sent as X-Vault header (default: TELAR_VAULT)",
+    )
+    parser.add_argument(
+        "--token",
+        default=None,
+        help="Bearer token sent as Authorization header (default: TELAR_TOKEN)",
     )
     parser.add_argument(
         "--json",
@@ -560,7 +570,9 @@ def main(
     """CLI entrypoint returning an exit code."""
     parser = _build_parser()
     args = parser.parse_args(list(argv) if argv is not None else None)
-    resolved_client = client or TelarClient(base_url=args.url, vault=args.vault)
+    resolved_client = client or TelarClient(
+        base_url=args.url, vault=args.vault, token=args.token
+    )
     try:
         cmd_key, data = _dispatch(parser, args, resolved_client)
     except TelarError as exc:

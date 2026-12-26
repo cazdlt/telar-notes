@@ -21,6 +21,7 @@ from telar.mcp_server import create_mcp_server
 from telar.routes import files, links, search, settings, static, tasks
 from telar.sections import SectionError
 from telar.tasks import TaskLocationError
+from telar.tokens import verify_token
 
 MAX_BODY_BYTES = 50 * 1024 * 1024
 _DEFAULT_ALLOWED_HOSTS = frozenset({"127.0.0.1", "localhost"})
@@ -80,13 +81,26 @@ def create_app(
     ui_token = os.environ.get("TELAR_UI_TOKEN") or secrets.token_urlsafe(32)
     app.state.ui_token = ui_token
 
-    def _access_preferences() -> dict[str, object]:
-        raw = state.config.load().get("preferences")
+    def _access_preferences(cfg: dict[str, object]) -> dict[str, object]:
+        raw = cfg.get("preferences")
         return validate_preferences(raw if isinstance(raw, dict) else {})
 
     def _has_ui_cookie(request: Request) -> bool:
         cookie = request.cookies.get("telar_ui")
         return bool(cookie) and secrets.compare_digest(cookie, ui_token)
+
+    def _extract_bearer(request: Request) -> str | None:
+        auth = request.headers.get("authorization") or ""
+        scheme, _, value = auth.partition(" ")
+        if scheme.lower() != "bearer":
+            return None
+        token = value.strip()
+        return token or None
+
+    def _unauthorized() -> Response:
+        resp = api_error(401, "invalid or missing bearer token")
+        resp.headers["WWW-Authenticate"] = "Bearer"
+        return resp
 
     @app.middleware("http")
     async def boundary_and_limits(
@@ -117,11 +131,26 @@ def create_app(
 
         path = request.url.path
         if path == "/mcp" or path.startswith("/mcp/"):
-            if not _access_preferences()["mcp_enabled"]:
+            cfg = state.config.load()
+            if not _access_preferences(cfg)["mcp_enabled"]:
                 return api_error(403, "MCP access is disabled")
+            token = _extract_bearer(request)
+            matched, dirty = verify_token(cfg, token or "")
+            if not matched:
+                return _unauthorized()
+            if dirty:
+                state.config.save(cfg)
         elif path.startswith("/api/"):
-            if not _access_preferences()["api_enabled"] and not _has_ui_cookie(request):
-                return api_error(403, "API access is disabled")
+            if not _has_ui_cookie(request):
+                cfg = state.config.load()
+                if not _access_preferences(cfg)["api_enabled"]:
+                    return api_error(403, "API access is disabled")
+                token = _extract_bearer(request)
+                matched, dirty = verify_token(cfg, token or "")
+                if not matched:
+                    return _unauthorized()
+                if dirty:
+                    state.config.save(cfg)
 
         tracker["t"] = time.time()
         return await call_next(request)

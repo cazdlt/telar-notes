@@ -4,7 +4,7 @@ Telar Notes exposes a built-in **Streamable HTTP MCP server** at `/mcp` on the s
 
 - **Transport**: Streamable HTTP (`stateless_http=True`, `json_response=True`)
 - **Endpoint**: `http://127.0.0.1:7731/mcp` (or `https://<your-host>/mcp` behind a private Tailscale/Caddy reverse proxy)
-- **Access**: Optional and **off by default** (`preferences.mcp_enabled: false`). Enable **MCP server access** in **Settings → Access**; when disabled, `/mcp` returns `403 { "error": "MCP access is disabled" }`.
+- **Access**: Optional and **off by default** (`preferences.mcp_enabled: false`). Enable **MCP server access** in **Settings → Access** and create a bearer token (`Authorization: Bearer tlr_...`). Returns `403` when disabled and `401` with `WWW-Authenticate: Bearer` when the token is missing or invalid.
 - **Stateless**: Server restarts and upgrades (`./scripts/upgrade.sh`) do not invalidate client connections.
 
 ## Client configuration
@@ -17,7 +17,10 @@ Generic MCP JSON config (Antigravity, Cursor, Claude Code `.mcp.json`, etc.):
 {
   "mcpServers": {
     "telar": {
-      "url": "http://127.0.0.1:7731/mcp"
+      "url": "http://127.0.0.1:7731/mcp",
+      "headers": {
+        "Authorization": "Bearer tlr_your_token"
+      }
     }
   }
 }
@@ -97,7 +100,7 @@ All write tools perform atomic writes, update the link index, and invalidate the
 - Requests with a `Host` or `Origin` outside `127.0.0.1`, `localhost`, and `TELAR_ALLOWED_HOSTS` are rejected with `403`.
 - Every file path is validated against the active vault root; traversal outside the vault is rejected.
 - `list_vaults` strips host filesystem paths from its response.
-- Telar has no built-in authentication. Never expose `/mcp` to the public internet; keep it on loopback or behind a private VPN/reverse proxy.
+- `/mcp` requires **MCP server access** enabled and a valid `Authorization: Bearer` token created in **Settings → Access**. The web editor itself has no user login, so never expose Telar to the public internet; keep it on loopback or behind a private VPN/reverse proxy.
 
 ## MCP vs. CLI skill (`skills/telar-vault`)
 

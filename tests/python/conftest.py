@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from telar import config as telar_config
 from telar.app import create_app
 from telar.config import TelarConfig
+from telar.tokens import create_token
 
 
 class ApiHarness:
@@ -33,20 +34,22 @@ class ApiHarness:
         self.app = create_app(str(self.work), self.config, str(self.session))
         self.client = TestClient(self.app, base_url="http://127.0.0.1:7731")
         self.port = 7731
+        self.token = ""
 
     def reset(self) -> None:
         """Restore the reference contents before a test."""
         shutil.rmtree(self.root / "indexes", ignore_errors=True)
-        self.config.save(
-            {
-                "vaults": [
-                    {"name": "work", "path": str(self.work)},
-                    {"name": "personal", "path": str(self.personal)},
-                ],
-                "default_vault": "work",
-                "preferences": {"api_enabled": True},
-            }
-        )
+        cfg: dict[str, Any] = {
+            "vaults": [
+                {"name": "work", "path": str(self.work)},
+                {"name": "personal", "path": str(self.personal)},
+            ],
+            "default_vault": "work",
+            "preferences": {"api_enabled": True},
+        }
+        self.token, _ = create_token(cfg, "test")
+        self.config.save(cfg)
+        self.client.headers["Authorization"] = f"Bearer {self.token}"
         for vault in (self.work, self.personal):
             for child in vault.iterdir():
                 shutil.rmtree(child) if child.is_dir() else child.unlink()

@@ -22,7 +22,13 @@ from telar.config import (
     vault_settings,
 )
 from telar.deps import StateDep, VaultDep, api_error
-from telar.schemas import SettingsUpdateRequest, VaultAddRequest, VaultNameRequest
+from telar.schemas import (
+    SettingsUpdateRequest,
+    TokenCreateRequest,
+    VaultAddRequest,
+    VaultNameRequest,
+)
+from telar.tokens import create_token, list_tokens, revoke_token, rotate_token
 from telar.vault import materialize_vaults, registered_vaults, vaults_payload
 
 router = APIRouter()
@@ -240,3 +246,40 @@ def post_vaults_default(
     return JSONResponse(
         vaults_payload(state.fallback_vault, state.config, state.session_path, cfg)
     )
+
+
+@router.get("/api/tokens")
+def get_tokens(state: StateDep) -> dict[str, Any]:
+    """List bearer token metadata without exposing stored hashes."""
+    return {"tokens": list_tokens(state.config.load())}
+
+
+@router.post("/api/tokens")
+def post_token(body: TokenCreateRequest, state: StateDep) -> Response:
+    """Create a new bearer token and return its plaintext value once."""
+    cfg = state.config.load()
+    plaintext, entry = create_token(cfg, body.name)
+    state.config.save(cfg)
+    return JSONResponse({"token": plaintext, "entry": entry}, status_code=201)
+
+
+@router.post("/api/tokens/{token_id}/rotate")
+def post_rotate_token(token_id: str, state: StateDep) -> Response:
+    """Rotate a bearer token, immediately invalidating its previous secret."""
+    cfg = state.config.load()
+    rotated = rotate_token(cfg, token_id)
+    if rotated is None:
+        return api_error(404, "unknown token")
+    plaintext, entry = rotated
+    state.config.save(cfg)
+    return JSONResponse({"token": plaintext, "entry": entry})
+
+
+@router.delete("/api/tokens/{token_id}")
+def delete_token(token_id: str, state: StateDep) -> Response:
+    """Revoke and delete a bearer token."""
+    cfg = state.config.load()
+    if not revoke_token(cfg, token_id):
+        return api_error(404, "unknown token")
+    state.config.save(cfg)
+    return JSONResponse({"ok": True})
