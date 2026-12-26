@@ -26,7 +26,10 @@ export default defineConfig({
   server: {
     strictPort: true,
     proxy: {
-      '/api': `http://127.0.0.1:${process.env.TELAR_API_PORT || '7732'}`,
+      '/api': {
+        target: `http://127.0.0.1:${process.env.TELAR_API_PORT || '7732'}`,
+        headers: process.env.TELAR_UI_TOKEN ? { Cookie: `telar_ui=${process.env.TELAR_UI_TOKEN}` } : undefined,
+      },
     },
   },
 });

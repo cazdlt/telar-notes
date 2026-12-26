@@ -28,8 +28,9 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 cd "${project_dir}"
-uv run --project "${project_dir}" python "${project_dir}/server.py" --vault "$(cd -- "${vault}" && pwd)" --port "${api_port}" --idle-timeout 0 &
+ui_token="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
+TELAR_UI_TOKEN="${ui_token}" uv run --project "${project_dir}" python "${project_dir}/server.py" --vault "$(cd -- "${vault}" && pwd)" --port "${api_port}" --idle-timeout 0 &
 api_pid=$!
-TELAR_API_PORT="${api_port}" npm run dev -- --host 127.0.0.1 --port "${port}" &
+TELAR_UI_TOKEN="${ui_token}" TELAR_API_PORT="${api_port}" npm run dev -- --host 127.0.0.1 --port "${port}" &
 vite_pid=$!
 wait "${vite_pid}"

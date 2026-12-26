@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import secrets
 import time
 import urllib.parse
 from collections.abc import AsyncGenerator, Awaitable, Callable, Iterable
@@ -14,7 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from telar.config import TelarConfig
+from telar.config import TelarConfig, validate_preferences
 from telar.deps import AppState, api_error
 from telar.mcp_server import create_mcp_server
 from telar.routes import files, links, search, settings, static, tasks
@@ -76,6 +77,16 @@ def create_app(
     )
     app.state.telar = state
     app.state.mcp = mcp_server
+    ui_token = os.environ.get("TELAR_UI_TOKEN") or secrets.token_urlsafe(32)
+    app.state.ui_token = ui_token
+
+    def _access_preferences() -> dict[str, object]:
+        raw = state.config.load().get("preferences")
+        return validate_preferences(raw if isinstance(raw, dict) else {})
+
+    def _has_ui_cookie(request: Request) -> bool:
+        cookie = request.cookies.get("telar_ui")
+        return bool(cookie) and secrets.compare_digest(cookie, ui_token)
 
     @app.middleware("http")
     async def boundary_and_limits(
@@ -103,6 +114,14 @@ def create_app(
                     return api_error(413, "payload too large")
             except ValueError:
                 return api_error(400, "invalid content-length")
+
+        path = request.url.path
+        if path == "/mcp" or path.startswith("/mcp/"):
+            if not _access_preferences()["mcp_enabled"]:
+                return api_error(403, "MCP access is disabled")
+        elif path.startswith("/api/"):
+            if not _access_preferences()["api_enabled"] and not _has_ui_cookie(request):
+                return api_error(403, "API access is disabled")
 
         tracker["t"] = time.time()
         return await call_next(request)

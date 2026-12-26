@@ -4,6 +4,7 @@ Telar Notes exposes a built-in **Streamable HTTP MCP server** at `/mcp` on the s
 
 - **Transport**: Streamable HTTP (`stateless_http=True`, `json_response=True`)
 - **Endpoint**: `http://127.0.0.1:7731/mcp` (or `https://<your-host>/mcp` behind a private Tailscale/Caddy reverse proxy)
+- **Access**: Optional and **off by default** (`preferences.mcp_enabled: false`). Enable **MCP server access** in **Settings → Access**; when disabled, `/mcp` returns `403 { "error": "MCP access is disabled" }`.
 - **Stateless**: Server restarts and upgrades (`./scripts/upgrade.sh`) do not invalidate client connections.
 
 ## Client configuration

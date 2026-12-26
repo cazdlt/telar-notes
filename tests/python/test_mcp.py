@@ -54,6 +54,7 @@ class McpHarness:
                     {"name": "personal", "path": str(self.personal)},
                 ],
                 "default_vault": "work",
+                "preferences": {"mcp_enabled": True},
             }
         )
         for vault in (self.work, self.personal):

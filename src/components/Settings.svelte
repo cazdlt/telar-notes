@@ -23,7 +23,7 @@
     };
   }
 
-  const APP_PANES = [['appearance', 'Appearance'], ['vaults', 'Vaults']] as const;
+  const APP_PANES = [['appearance', 'Appearance'], ['access', 'Access'], ['vaults', 'Vaults']] as const;
   const VAULT_PANES = [['files', 'Files'], ['tasks', 'Tasks'], ['periodic-notes', 'Periodic notes'], ['recent-files', 'Recent files'], ['excalidraw', 'Excalidraw'], ['folder-notes', 'Folder notes']] as const;
   type Pane = (typeof APP_PANES)[number][0] | (typeof VAULT_PANES)[number][0];
 
@@ -171,6 +171,11 @@
         {@render stepper('Editor font size', 'Note text. 10–32 px.', draft.preferences.font_size, 10, 32, (value) => draft.preferences.font_size = value)}
         {@render stepper('Interface font size', 'Sidebars, panels and menus. 10–24 px.', draft.preferences.ui_font_size, 10, 24, (value) => draft.preferences.ui_font_size = value)}
         {@render toggle('Persistent Live Preview', 'Keep Markdown rendered while the cursor is on a line.', draft.preferences.persistent_live_preview, (value) => draft.preferences.persistent_live_preview = value)}
+      {:else if pane === 'access'}
+        <h3>Access</h3>
+        <p class="settings-hint">External access is off by default. The web editor continues to work when HTTP API access is off. Changes take effect immediately.</p>
+        {@render toggle('HTTP API access', 'Allow external scripts and CLI tools to call /api/* endpoints.', draft.preferences.api_enabled, (value) => draft.preferences.api_enabled = value)}
+        {@render toggle('MCP server access', 'Allow AI clients to connect to the /mcp endpoint.', draft.preferences.mcp_enabled, (value) => draft.preferences.mcp_enabled = value)}
       {:else if pane === 'vaults'}
         <h3>Vaults</h3>
         <p class="settings-hint">Changes here apply immediately. Removing a vault only drops it from this list; its files stay where they are.</p>

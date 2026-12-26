@@ -393,6 +393,8 @@ def test_preferences_and_vault_settings_fallback_per_field(tmp_path):
             "theme": 123,
             "aesthetic": "x" * 21,
             "persistent_live_preview": "no",
+            "api_enabled": "yes",
+            "mcp_enabled": 1,
             "unknown": "ignored",
         }
     )
@@ -402,6 +404,8 @@ def test_preferences_and_vault_settings_fallback_per_field(tmp_path):
         "font_size": 16,
         "ui_font_size": 18,
         "persistent_live_preview": True,
+        "api_enabled": False,
+        "mcp_enabled": False,
     }
 
     vault = tmp_path / "v"

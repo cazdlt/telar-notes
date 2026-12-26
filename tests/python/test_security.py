@@ -272,9 +272,11 @@ def _client_with_allowed_hosts(
     """Create a TestClient for an isolated app with optional allowed_hosts."""
     vault = tmp_path / "vault"
     vault.mkdir(exist_ok=True)
+    config = telar_config.TelarConfig(tmp_path / "config.json")
+    config.save({"preferences": {"api_enabled": True}})
     app = create_app(
         str(vault),
-        telar_config.TelarConfig(tmp_path / "config.json"),
+        config,
         str(tmp_path / ".session"),
         allowed_hosts=allowed_hosts,
     )
@@ -309,3 +311,54 @@ def test_allowed_hosts_env_var_permits_configured_hosts(tmp_path, monkeypatch):
     )
     with _client_with_allowed_hosts(tmp_path) as client:
         _assert_allowed_hosts_boundary(client)
+
+
+def test_api_and_mcp_access_default_off_and_respect_ui_cookie(tmp_path, monkeypatch):
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<div id='telar-root'></div>")
+    monkeypatch.setattr(telar_config, "DIST_DIR", dist)
+    config = telar_config.TelarConfig(tmp_path / "config.json")
+    app = create_app(str(vault), config, str(tmp_path / ".session"))
+
+    with TestClient(app, base_url="http://127.0.0.1:7731") as client:
+        # Both HTTP API and MCP are disabled by default for external clients.
+        resp = client.get("/api/files")
+        assert resp.status_code == 403
+        assert resp.json() == {"error": "API access is disabled"}
+
+        mcp_resp = client.post(
+            "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        )
+        assert mcp_resp.status_code == 403
+        assert mcp_resp.json() == {"error": "MCP access is disabled"}
+
+        # Loading the web UI sets an HttpOnly SameSite=Strict cookie for /api/*.
+        index = client.get("/")
+        assert index.status_code == 200
+        set_cookie = index.headers.get("set-cookie", "").lower()
+        assert "telar_ui=" in set_cookie
+        assert "httponly" in set_cookie
+        assert "samesite=strict" in set_cookie
+
+        assert client.get("/api/files").status_code == 200
+        # The UI cookie does not grant MCP access.
+        assert (
+            client.post(
+                "/mcp", json={"jsonrpc": "2.0", "id": 2, "method": "ping"}
+            ).status_code
+            == 403
+        )
+
+        # Enabling API access allows cookie-less requests immediately.
+        config.save({"preferences": {"api_enabled": True, "mcp_enabled": False}})
+        client.cookies.clear()
+        assert client.get("/api/files").status_code == 200
+        assert (
+            client.post(
+                "/mcp", json={"jsonrpc": "2.0", "id": 3, "method": "ping"}
+            ).status_code
+            == 403
+        )

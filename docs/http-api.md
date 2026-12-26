@@ -5,6 +5,7 @@ Current HTTP API contract for the Telar Notes frontend, CLI, and external client
 ## Common rules
 
 - The server listens on loopback by default (or `0.0.0.0` in Docker) and accepts `Host` and `Origin` values for `localhost`, `127.0.0.1`, and any hosts configured in `TELAR_ALLOWED_HOSTS`.
+- External HTTP API access is optional and **off by default** (`preferences.api_enabled: false`). Enable it in **Settings → Access** to let external scripts and CLI tools call `/api/*` (`403 { "error": "API access is disabled" }` when off). The web editor itself always works using a same-origin `HttpOnly` session cookie issued when loading `/`.
 - File paths are relative to the active vault and cannot escape it.
 - An optional `X-Vault: <name>` header scopes that request to a registered vault without changing the session vault. The client sends it from windows opened with `?vault=<name>`; unknown names fall back to the session vault.
 - API responses are JSON except `/api/raw` and static assets.

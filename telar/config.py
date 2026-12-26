@@ -72,6 +72,8 @@ class Preferences(_FallbackModel):
     font_size: int = Field(default=16, ge=10, le=32)
     ui_font_size: int = Field(default=14, ge=10, le=24)
     persistent_live_preview: bool = True
+    api_enabled: bool = False
+    mcp_enabled: bool = False
 
     @field_validator("font_size", "ui_font_size", mode="before")
     @classmethod

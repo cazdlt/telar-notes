@@ -2,13 +2,30 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import FileResponse
 
 import telar.config as telar_config
 from telar.deps import api_error
 
 router = APIRouter()
+
+UI_COOKIE_NAME = "telar_ui"
+
+
+def _set_ui_cookie(response: Response, request: Request) -> Response:
+    """Attach the same-origin session cookie authorizing the web UI against /api/*."""
+    token = getattr(request.app.state, "ui_token", "")
+    if token:
+        response.set_cookie(
+            UI_COOKIE_NAME,
+            token,
+            httponly=True,
+            samesite="strict",
+            path="/",
+        )
+    return response
+
 
 _ASSET_TYPES = {
     ".js": "text/javascript; charset=utf-8",
@@ -22,21 +39,27 @@ _ASSET_TYPES = {
 
 
 @router.get("/")
-def get_index() -> Response:
+def get_index(request: Request) -> Response:
     """Serve the built SPA entrypoint."""
     index_path = telar_config.DIST_DIR / "index.html"
     if not index_path.exists():
         return api_error(503, "frontend build not found")
-    return FileResponse(index_path, media_type="text/html; charset=utf-8")
+    return _set_ui_cookie(
+        FileResponse(index_path, media_type="text/html; charset=utf-8"),
+        request,
+    )
 
 
 @router.get("/excalidraw-editor.html")
-def get_excalidraw_editor() -> Response:
+def get_excalidraw_editor(request: Request) -> Response:
     """Serve the built Excalidraw iframe entrypoint if present."""
     page_path = telar_config.DIST_DIR / "excalidraw-editor.html"
     if not page_path.is_file():
         return api_error(404, "not found")
-    return FileResponse(page_path, media_type="text/html; charset=utf-8")
+    return _set_ui_cookie(
+        FileResponse(page_path, media_type="text/html; charset=utf-8"),
+        request,
+    )
 
 
 @router.get("/assets/{asset_path:path}")

@@ -44,6 +44,7 @@ class ApiHarness:
                     {"name": "personal", "path": str(self.personal)},
                 ],
                 "default_vault": "work",
+                "preferences": {"api_enabled": True},
             }
         )
         for vault in (self.work, self.personal):
